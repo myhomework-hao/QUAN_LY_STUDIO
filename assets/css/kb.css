@@ -189,6 +189,221 @@
 .khop-mat-khau { display: block; min-height: 16px; margin-top: 6px; font-size: 12px; }
 .khop-mat-khau.dung { color: var(--success); }
 .khop-mat-khau.sai { color: var(--error); }
+
+/* Ô đồng ý điều khoản & chính sách (trang đăng nhập / đăng ký) */
+.auth-container .dieu-khoan {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    margin: 18px 0 0;
+}
+
+.auth-container .dieu-khoan input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    margin: 2px 0 0;
+    padding: 0;
+    accent-color: var(--ink);
+    cursor: pointer;
+}
+
+.auth-container .dieu-khoan input[type="checkbox"]:disabled {
+    cursor: default;
+}
+
+.auth-container .dieu-khoan label {
+    display: block;
+    margin: 0;
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    line-height: 1.5;
+    color: var(--muted);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.auth-container .dieu-khoan input[type="checkbox"]:disabled + label {
+    cursor: default;
+}
+
+.auth-container .dieu-khoan label a {
+    color: var(--ink);
+    font-weight: 700;
+    text-decoration: underline;
+}
+
+.auth-container .dieu-khoan label a:hover {
+    opacity: 0.7;
+}
+
+@media (max-width: 360px) {
+    .auth-container .dieu-khoan label {
+        white-space: normal;
+    }
+}
+
+/* Màn hình hẹp: header dùng chung không được rộng hơn khung nhìn
+   (cùng cách xử lý đã áp dụng cho trang hồ sơ trong profile.css) */
+@media (max-width: 900px) {
+    .header .navbar {
+        min-width: 0;
+        overflow-x: auto;
+        gap: 14px;
+        scrollbar-width: none;
+    }
+
+    .header .navbar::-webkit-scrollbar {
+        display: none;
+    }
+
+    .header .navbar a {
+        flex: 0 0 auto;
+    }
+}
+
+/* Điện thoại: bớt lề để form đăng nhập / đăng ký rộng rãi hơn */
+@media (max-width: 480px) {
+    .auth-trang {
+        padding: 32px 14px;
+    }
+
+    .auth-container {
+        padding: 28px 20px;
+    }
+}
+
+/* Popup chính sách & điều khoản (trang đăng nhập / đăng ký) */
+.dieu-khoan-popup {
+    position: fixed;
+    inset: 0;
+    z-index: 100000;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+
+    background: rgba(0, 0, 0, 0.45);
+}
+
+.dieu-khoan-popup[hidden] {
+    display: none;
+}
+
+.dieu-khoan-hop {
+    display: flex;
+    flex-direction: column;
+
+    width: 100%;
+    max-width: 1200px;
+    height: min(90vh, 980px);
+    height: min(90dvh, 980px);
+
+    background: #ffffff;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.25);
+}
+
+.dieu-khoan-hop:focus {
+    outline: none;
+}
+
+.dieu-khoan-dau {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 18px;
+
+    border-bottom: 1px solid #e5e5e5;
+}
+
+.dieu-khoan-dau h2 {
+    margin: 0;
+
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--ink);
+}
+
+.dieu-khoan-dong {
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+
+    border: 0;
+    border-radius: 50%;
+    background: #f2f2f2;
+    color: #333333;
+
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.dieu-khoan-dong:hover {
+    background: #e4e4e4;
+}
+
+.dieu-khoan-dong:focus {
+    outline: none;
+}
+
+.dieu-khoan-dong:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+}
+
+.dieu-khoan-hop iframe {
+    flex: 1;
+    width: 100%;
+    border: 0;
+    background: #ffffff;
+}
+
+body.khoa-cuon {
+    overflow: hidden;
+}
+
+@media (max-width: 600px) {
+    .dieu-khoan-popup {
+        padding: 8px;
+    }
+
+    .dieu-khoan-hop {
+        height: 92vh;
+        height: 92dvh;
+        border-radius: 10px;
+    }
+
+    .dieu-khoan-dau {
+        padding: 12px 14px;
+    }
+
+    .dieu-khoan-dau h2 {
+        font-size: 12px;
+    }
+}
+
+/* Màn hình thấp (điện thoại nằm ngang): thu gọn thanh tiêu đề để nội dung rộng hơn */
+@media (max-height: 520px) {
+    .dieu-khoan-hop {
+        height: 96vh;
+        height: 96dvh;
+    }
+
+    .dieu-khoan-dau {
+        padding: 8px 14px;
+    }
+}
  
 /* Profile */
 .hs-the-khoi select {

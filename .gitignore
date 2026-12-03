@@ -1,2 +1,3 @@
 # Cấu hình chứa secret (không commit)
 config/ai.local.php
+_xem_ho_so.php 

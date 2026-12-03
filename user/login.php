@@ -91,7 +91,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $tieu_de_trang = 'Đăng nhập - VIBE STUDIO';
-$css_rieng = [BASE_URL . 'assets/css/kb.css'];
+// Thêm ?v= theo thời điểm sửa file để trình duyệt không giữ CSS cũ (popup điều khoản)
+$css_rieng = [BASE_URL . 'assets/css/kb.css?v=' . filemtime(__DIR__ . '/../assets/css/kb.css')];
 require_once '../includes/header.php';
 ?>
 
@@ -121,6 +122,15 @@ require_once '../includes/header.php';
                 'autofocus' => $email !== '',
             ]); ?>
 
+            <div class="dieu-khoan">
+               
+                <label for="dong_y_dieu_khoan">
+                    Đồng ý với <a href="policy.php" data-mo-dieu-khoan>chính sách &amp; điều khoản</a>
+                     <input type="checkbox" id="dong_y_dieu_khoan" checked disabled>
+                </label>
+                
+            </div>
+
             <button type="submit">ĐĂNG NHẬP</button>
 
         </form>
@@ -132,5 +142,7 @@ require_once '../includes/header.php';
 
     </div>
 </main>
+
+<?php require __DIR__ . '/../includes/dieu-khoan-popup.php'; ?>
 
 <?php require_once '../includes/footer.php'; ?>

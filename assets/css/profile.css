@@ -1,2 +1,804 @@
-/* PROFILE CSS */
-@import url('ho-so.css');
+/* ==================================================
+   VIBE STUDIO - HỒ SƠ CÁ NHÂN
+   Trang user/profile.php
+   Nạp sau common.css + vibe-theme.css
+================================================== */
+
+.ho-so-trang {
+    --bg-page: #faf9f6;
+    --bg-surface: #ffffff;
+    --bg-banner: #f2efe9;
+    --bg-subtle: #f6f4ef;
+    --text-primary: #1a1917;
+    --text-secondary: #5c5852;
+    --text-muted: #8a847b;
+    --border-light: #e6e2da;
+    --border-strong: #1a1917;
+    --radius: 6px;
+    --font-serif: "Cormorant Garamond", "Playfair Display", Georgia, serif;
+    --font-sans: "Manrope", "Montserrat", sans-serif;
+    --ho-so-pad: max(24px, calc((100% - 1112px) / 2));
+
+    background: var(--bg-page);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+}
+
+
+/* ==================================================
+   1. KHỐI ĐẦU TRANG
+================================================== */
+
+.ho-so-dau {
+    background: var(--bg-banner);
+    border-bottom: 1px solid var(--border-light);
+    padding: 44px var(--ho-so-pad);
+
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 24px;
+}
+
+.ho-so-dau .nhan-nho {
+    grid-column: 1;
+    margin: 0 0 8px;
+
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.ho-so-dau h1 {
+    grid-column: 1;
+    margin: 0;
+
+    font-family: var(--font-serif);
+    font-size: clamp(36px, 5vw, 52px);
+    font-weight: 500;
+    line-height: 1.08;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+
+.ho-so-dau h1 i {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-weight: 500;
+}
+
+.ho-so-dau-phai {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: end;
+
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--text-muted);
+}
+
+
+/* ==================================================
+   2. HAI CỘT
+================================================== */
+
+.ho-so-than {
+    max-width: 1160px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+
+    display: grid;
+    grid-template-columns: 270px minmax(0, 1fr);
+    gap: 48px;
+    align-items: start;
+}
+
+
+/* ---------- Cột trái ---------- */
+
+.cot-trai {
+    position: sticky;
+    top: 84px;
+
+    background: var(--bg-surface);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius);
+    padding: 24px;
+}
+
+.ho-so-avatar {
+    width: 100%;
+    aspect-ratio: 4 / 5;
+    margin-bottom: 0;
+    overflow: hidden;
+
+    display: grid;
+    place-items: center;
+
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius);
+
+    font-family: var(--font-serif);
+    font-size: 64px;
+    font-style: italic;
+    color: var(--text-muted);
+}
+
+.ho-so-avatar img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 30%;
+}
+
+/* Khối ảnh + nút đổi ảnh: nút nằm đè lên mép dưới ảnh cho gọn */
+.khoi-avatar {
+    position: relative;
+    margin-bottom: 30px;
+}
+
+.form-doi-anh {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    transform: translate(-50%, 50%);
+    margin: 0;
+}
+
+.nut-doi-anh {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    width: auto;
+    height: 34px;
+    margin: 0;
+    padding: 0 16px;
+
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    border: 1px solid var(--border-light);
+    border-radius: 999px;
+    box-shadow: 0 4px 14px rgba(26, 25, 23, 0.1);
+
+    font-family: var(--font-sans);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.nut-doi-anh:hover {
+    border-color: var(--border-strong);
+    background: var(--bg-subtle);
+}
+
+.ho-so-ten {
+    margin: 0 0 4px;
+
+    font-family: var(--font-sans);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    line-height: 1.3;
+    text-transform: uppercase;
+    color: var(--text-primary);
+}
+
+.ho-so-email {
+    margin: 0;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--border-light);
+
+    font-size: 13px;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+}
+
+.menu-ho-so {
+    list-style: none;
+    margin: 12px 0 0;
+    padding: 0;
+}
+
+.menu-ho-so li + li {
+    border-top: 1px solid var(--border-light);
+}
+
+.menu-ho-so li form {
+    margin: 0;
+}
+
+.menu-ho-so a,
+.menu-ho-so button {
+    display: block;
+    width: 100%;
+    padding: 12px 2px;
+
+    background: none;
+    border: 0;
+    border-radius: 0;
+    text-align: left;
+
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: color 0.2s ease, transform 0.2s ease;
+}
+
+.menu-ho-so a:hover,
+.menu-ho-so button:hover,
+.menu-ho-so .dang-chon {
+    color: var(--text-primary);
+    transform: translateX(3px);
+}
+
+.menu-ho-so .dang-xuat {
+    color: #8b3a3a;
+}
+
+
+/* ==================================================
+   3. CỘT PHẢI
+================================================== */
+
+.cot-phai {
+    min-width: 0;
+
+    background: var(--bg-surface);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius);
+    padding: 36px 40px;
+}
+
+.cot-phai .phan + .phan {
+    margin-top: 40px;
+    padding-top: 36px;
+    border-top: 1px solid var(--border-light);
+}
+
+.phan-tieu-de {
+    margin-bottom: 24px;
+}
+
+.phan-so {
+    display: block;
+    margin-bottom: 4px;
+
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.phan-ten {
+    margin: 0;
+    font-family: var(--font-serif);
+    font-size: 32px;
+    font-weight: 500;
+    line-height: 1.15;
+    color: var(--text-primary);
+}
+
+.phan-ten i {
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-weight: 500;
+}
+
+
+/* ==================================================
+   4. THÔNG BÁO & FORM
+================================================== */
+
+.thong-bao {
+    margin: 0 0 28px;
+    padding: 12px 16px;
+
+    background: #eef4ee;
+    border: 1px solid #b8cfb9;
+    border-radius: var(--radius);
+
+    font-size: 13px;
+    color: #274729;
+}
+
+.thong-bao.error,
+.thong-bao.loi {
+    background: #fdf0ee;
+    border-color: #e6b8b3;
+    color: #8b3a3a;
+}
+
+.thong-bao.success {
+    background: #eef4ee;
+    border-color: #b8cfb9;
+    color: #274729;
+}
+
+.ho-so-form label {
+    display: block;
+    margin: 0 0 8px;
+
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+}
+
+.ho-so-form input,
+.ho-so-form select,
+.ho-so-form textarea {
+    width: 100%;
+    height: 42px;
+    padding: 0 12px;
+
+    background: var(--bg-page);
+    color: var(--text-primary);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius);
+
+    font-family: var(--font-sans);
+    font-size: 14px;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.ho-so-form textarea {
+    height: auto;
+    min-height: 100px;
+    padding: 10px 12px;
+}
+
+.ho-so-form input:focus,
+.ho-so-form select:focus,
+.ho-so-form textarea:focus {
+    border-color: var(--border-strong);
+    background: var(--bg-surface);
+}
+
+.ho-so-form input::placeholder,
+.ho-so-form textarea::placeholder {
+    color: #a8a29a;
+}
+
+.ho-so-form .hang {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 24px;
+}
+
+.ho-so-form .full {
+    grid-column: 1 / -1;
+}
+
+/* Nút con mắt của includes/o-mat-khau.php */
+.ho-so-form .o-mat-khau {
+    margin-bottom: 16px;
+}
+
+.ho-so-form .o-mat-khau .nut-mat {
+    border-radius: 0 var(--radius) var(--radius) 0;
+    color: var(--text-muted);
+}
+
+.ho-so-form .o-mat-khau .nut-mat:hover {
+    color: var(--text-primary);
+}
+
+#form-doi-mat-khau {
+    margin-top: 24px;
+}
+
+#form-doi-mat-khau .nut-chinh {
+    margin-top: 8px;
+}
+
+.loi-truong {
+    display: block;
+    margin-top: 6px;
+    font-size: 12px;
+    color: #b3261e;
+}
+
+
+/* ==================================================
+   5. NÚT
+================================================== */
+
+.form-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.nut-chinh,
+.nut-phu {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    height: 40px;
+    padding: 0 20px;
+
+    border-radius: var(--radius);
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: opacity 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.nut-chinh {
+    background: var(--text-primary);
+    color: #ffffff;
+    border: 1px solid var(--text-primary);
+}
+
+.nut-chinh:hover {
+    opacity: 0.88;
+}
+
+.nut-phu {
+    background: transparent;
+    color: var(--text-primary);
+    border: 1px solid var(--border-light);
+}
+
+.nut-phu:hover {
+    border-color: var(--border-strong);
+    background: var(--bg-subtle);
+}
+
+
+/* ==================================================
+   6. THỐNG KÊ
+================================================== */
+
+.thong-ke {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    text-align: center;
+
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius);
+    padding: 24px 16px;
+}
+
+.thong-ke > div {
+    padding: 0 12px;
+}
+
+.thong-ke > div + div {
+    border-left: 1px solid var(--border-light);
+}
+
+.thong-ke .so {
+    font-family: var(--font-serif);
+    font-size: 38px;
+    font-weight: 500;
+    line-height: 1.1;
+    color: var(--text-primary);
+}
+
+.thong-ke .nhan {
+    margin-top: 6px;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--text-secondary);
+}
+
+
+/* ==================================================
+   7. ĐƠN THUÊ GẦN ĐÂY
+================================================== */
+
+.don-gan-day {
+    display: flex;
+    flex-direction: column;
+}
+
+.don-gan-day .dong {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+
+    padding: 18px 0;
+    border-bottom: 1px solid var(--border-light);
+}
+
+.don-gan-day .dong:first-child {
+    padding-top: 4px;
+}
+
+.don-gan-day .ma-don {
+    margin-bottom: 4px;
+
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.don-gan-day .ten-dv {
+    margin: 0 0 4px;
+    font-family: var(--font-serif);
+    font-size: 22px;
+    font-weight: 500;
+    line-height: 1.2;
+}
+
+.don-gan-day .thoi-gian {
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.the-trang-thai {
+    display: inline-block;
+    flex-shrink: 0;
+    padding: 5px 10px;
+
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.the-trang-thai.cho-duyet {
+    background: #f7f0df;
+    color: #6e5320;
+}
+
+.the-trang-thai.da-duyet {
+    background: #efe7e1;
+    color: #49352b;
+}
+
+.the-trang-thai.dang-thue {
+    background: #e9f2ea;
+    color: #2c5230;
+}
+
+.the-trang-thai.da-tu-choi {
+    background: #f6e3e1;
+    color: #b3261e;
+}
+
+.the-trang-thai.da-huy {
+    background: #f3ece8;
+    color: #6e4f42;
+}
+
+.the-trang-thai.hoan-thanh {
+    background: #e9f2ea;
+    color: #2c5230;
+}
+
+.lien-ket-tat-ca {
+    display: inline-block;
+    margin-top: 18px;
+    padding-bottom: 2px;
+
+    border-bottom: 1px solid var(--text-primary);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-primary);
+    transition: opacity 0.2s ease;
+}
+
+.lien-ket-tat-ca:hover {
+    opacity: 0.65;
+}
+
+
+/* ==================================================
+   8. ĐÁNH GIÁ & BẢO MẬT
+================================================== */
+
+.danh-gia-gan-nhat {
+    padding: 20px 24px;
+
+    background: var(--bg-subtle);
+    border-left: 3px solid var(--text-primary);
+    border-radius: 0 var(--radius) var(--radius) 0;
+
+    font-family: var(--font-serif);
+    font-style: italic;
+    font-size: 21px;
+    line-height: 1.45;
+    color: var(--text-primary);
+}
+
+.danh-gia-gan-nhat .ten-dv {
+    margin-top: 10px;
+
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-style: normal;
+    color: var(--text-muted);
+}
+
+.dong-nhe {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.bao-mat-dong {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+
+    padding: 20px 24px;
+    background: var(--bg-page);
+    border: 1px solid var(--border-light);
+    border-radius: var(--radius);
+}
+
+.bao-mat-dong strong {
+    display: block;
+    margin-bottom: 4px;
+
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+}
+
+.bao-mat-dong p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.bao-mat-dong .nut-phu {
+    flex-shrink: 0;
+    margin: 0;
+}
+
+
+/* ==================================================
+   9. RESPONSIVE
+================================================== */
+
+@media (max-width: 900px) {
+    .ho-so-than {
+        grid-template-columns: 1fr;
+        gap: 28px;
+    }
+
+    .cot-trai {
+        position: static;
+    }
+
+    .ho-so-avatar {
+        aspect-ratio: 1 / 1;
+    }
+
+    /* Cột trái xếp 1 hàng: ảnh bên trái, tên/email bên phải, menu ở dưới */
+    .khoi-dau-ho-so {
+        display: grid;
+        grid-template-columns: 156px minmax(0, 1fr);
+        gap: 24px;
+        align-items: center;
+        margin-bottom: 30px;
+    }
+
+    .khoi-avatar {
+        margin-bottom: 0;
+    }
+
+    .ho-so-email {
+        padding-bottom: 0;
+        border-bottom: 0;
+    }
+
+    .menu-ho-so {
+        margin-top: 0;
+        border-top: 1px solid var(--border-light);
+    }
+
+    /* Header chung rộng hơn màn hình hẹp: cho menu giữa tự co và cuộn
+       bên trong để trang hồ sơ không sinh thanh cuộn ngang */
+    .header .navbar {
+        min-width: 0;
+        overflow-x: auto;
+        gap: 14px;
+        scrollbar-width: none;
+    }
+
+    .header .navbar::-webkit-scrollbar {
+        display: none;
+    }
+
+    .header .navbar a {
+        flex: 0 0 auto;
+    }
+}
+
+@media (max-width: 640px) {
+    .ho-so-dau {
+        grid-template-columns: 1fr;
+        padding-top: 32px;
+        padding-bottom: 28px;
+    }
+
+    .ho-so-dau-phai {
+        grid-column: 1;
+        grid-row: auto;
+        margin-top: 8px;
+        white-space: normal;
+    }
+
+    .ho-so-than {
+        padding-top: 24px;
+        padding-bottom: 56px;
+    }
+
+    .cot-phai {
+        padding: 24px 20px;
+    }
+
+    .ho-so-form .hang {
+        grid-template-columns: 1fr;
+    }
+
+    .thong-ke {
+        grid-template-columns: 1fr;
+    }
+
+    .thong-ke > div + div {
+        margin-top: 16px;
+        padding-top: 16px;
+        border-left: 0;
+        border-top: 1px solid var(--border-light);
+    }
+
+    .don-gan-day .dong,
+    .bao-mat-dong {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ho-so-trang *,
+    .ho-so-trang *::before,
+    .ho-so-trang *::after {
+        transition: none !important;
+    }
+}

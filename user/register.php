@@ -49,6 +49,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $loi['confirm_password'] = 'Mật khẩu xác nhận không khớp.';
     }
 
+    // Bắt buộc đồng ý điều khoản & chính sách trước khi tạo tài khoản
+    if (!isset($_POST['dong_y_dieu_khoan'])) {
+        $loi['dong_y'] = 'Vui lòng đồng ý với điều khoản & chính sách của VIBE STUDIO.';
+    }
+
     if (!isset($loi['email'])) {
         $stmt = $conn->prepare("SELECT ND_Ma FROM nguoidung WHERE ND_Email = ?");
         $stmt->execute([$email]);
@@ -75,7 +80,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $tieu_de_trang = 'Đăng ký - VIBE STUDIO';
-$css_rieng = [BASE_URL . 'assets/css/kb.css'];
+// Thêm ?v= theo thời điểm sửa file để trình duyệt không giữ CSS cũ (popup điều khoản)
+$css_rieng = [BASE_URL . 'assets/css/kb.css?v=' . filemtime(__DIR__ . '/../assets/css/kb.css')];
 require_once '../includes/header.php';
 ?>
 
@@ -117,6 +123,18 @@ require_once '../includes/header.php';
             ]); ?>
             <span class="khop-mat-khau" id="khop-mat-khau" aria-live="polite"></span>
 
+            <div class="dieu-khoan">
+                <input type="checkbox" id="dong_y_dieu_khoan" name="dong_y_dieu_khoan" value="1"
+                       <?= isset($_POST['dong_y_dieu_khoan']) ? 'checked' : '' ?>
+                       <?= isset($loi['dong_y']) ? 'aria-invalid="true"' : '' ?> required>
+                <label for="dong_y_dieu_khoan">
+                    Đồng ý với <a href="policy.php" data-mo-dieu-khoan>chính sách &amp; điều khoản</a>
+                </label>
+            </div>
+            <?php if (isset($loi['dong_y'])): ?>
+                <span class="loi-truong" role="alert"><?= htmlspecialchars($loi['dong_y']) ?></span>
+            <?php endif; ?>
+
             <button type="submit">TẠO TÀI KHOẢN</button>
 
         </form>
@@ -144,5 +162,7 @@ require_once '../includes/header.php';
     b.addEventListener('input', kiemTra);
 })();
 </script>
+
+<?php require __DIR__ . '/../includes/dieu-khoan-popup.php'; ?>
 
 <?php require_once '../includes/footer.php'; ?>

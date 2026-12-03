@@ -5,6 +5,7 @@ require_once '../config/db.php';
 require_once '../includes/security.php';
 require_once '../includes/dich_vu.php';
 require_once '../includes/donhang.php';
+require_once '../includes/o-mat-khau.php';
 
 function gia_tri(PDO $conn, string $sql, array $tham_so = [])
 {
@@ -32,6 +33,13 @@ $user_id = ma_nguoi_dung_hien_tai();
 $message = '';
 $message_type = '';
 $hanh_dong = '';
+
+// Lấy thông báo đã lưu sau redirect (chỉ hiện một lần, F5 không lặp lại)
+if (!empty($_SESSION['ho_so_thong_bao'])) {
+    $message = (string) ($_SESSION['ho_so_thong_bao']['noi_dung'] ?? '');
+    $message_type = (string) ($_SESSION['ho_so_thong_bao']['loai'] ?? 'success');
+    unset($_SESSION['ho_so_thong_bao']);
+}
 
 function lay_nguoi_dung(PDO $conn, int $user_id)
 {
@@ -93,9 +101,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $stmt = $conn->prepare("UPDATE nguoidung SET ND_Anh = ? WHERE ND_Ma = ?");
                     $stmt->execute([$ten_tep, $user_id]);
                     $_SESSION['user_avatar'] = $ten_tep;
-                    $message = 'Cập nhật avatar thành công.';
-                    $message_type = 'success';
-                    $user = lay_nguoi_dung($conn, $user_id);
+                    $_SESSION['ho_so_thong_bao'] = ['noi_dung' => 'Cập nhật avatar thành công.', 'loai' => 'success'];
+                    header('Location: ' . BASE_URL . 'user/profile.php');
+                    exit;
                 }
             }
         }
@@ -126,6 +134,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ($sdt !== '' && !preg_match('/^0[0-9]{9,10}$/', $sdt)) {
                 $message = 'Số điện thoại không hợp lệ.';
                 $message_type = 'error';
+            } elseif (!in_array($gioi_tinh, ['', 'Nam', 'Nữ'], true)) {
+                $message = 'Giới tính không hợp lệ.';
+                $message_type = 'error';
             } elseif ($ngay_sinh !== '' && (!DateTime::createFromFormat('Y-m-d', $ngay_sinh) || strtotime($ngay_sinh) > time())) {
                 $message = 'Ngày sinh không hợp lệ.';
                 $message_type = 'error';
@@ -134,9 +145,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt->execute([$name, $email, $sdt !== '' ? $sdt : null, $ngay_sinh !== '' ? $ngay_sinh : null, $gioi_tinh !== '' ? $gioi_tinh : null, $user_id]);
                 $_SESSION['user_name'] = $name;
                 $_SESSION['user_email'] = $email;
-                $message = 'Cập nhật thông tin thành công.';
-                $message_type = 'success';
-                $user = lay_nguoi_dung($conn, $user_id);
+                $_SESSION['ho_so_thong_bao'] = ['noi_dung' => 'Cập nhật thông tin thành công.', 'loai' => 'success'];
+                header('Location: ' . BASE_URL . 'user/profile.php');
+                exit;
             }
         }
 
@@ -163,9 +174,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt = $conn->prepare("UPDATE nguoidung SET ND_MatKhau = ? WHERE ND_Ma = ?");
             $stmt->execute([$mat_khau_ma, $user_id]);
             session_regenerate_id(true);
-            $message = 'Đổi mật khẩu thành công.';
-            $message_type = 'success';
-            $user = lay_nguoi_dung($conn, $user_id);
+            $_SESSION['ho_so_thong_bao'] = ['noi_dung' => 'Đổi mật khẩu thành công.', 'loai' => 'success'];
+            header('Location: ' . BASE_URL . 'user/profile.php#bao-mat');
+            exit;
         }
     }
 }
@@ -237,25 +248,31 @@ require_once '../includes/header.php';
 
     <div class="ho-so-than">
         <aside class="cot-trai">
-            <div class="ho-so-avatar">
-                <?php if (!empty($user['ND_Anh'])) : ?>
-                    <img src="<?= BASE_URL ?>assets/uploads/<?= htmlspecialchars($user['ND_Anh']) ?>" alt="Avatar">
-                <?php else : ?>
-                    <?= htmlspecialchars($chu_cai_dau) ?>
-                <?php endif; ?>
+            <div class="khoi-dau-ho-so">
+                <div class="khoi-avatar">
+                    <div class="ho-so-avatar">
+                        <?php if (!empty($user['ND_Anh'])) : ?>
+                            <img src="<?= BASE_URL ?>assets/uploads/<?= htmlspecialchars($user['ND_Anh']) ?>" alt="Ảnh đại diện của <?= htmlspecialchars($user['ND_Ten']) ?>">
+                        <?php else : ?>
+                            <?= htmlspecialchars($chu_cai_dau) ?>
+                        <?php endif; ?>
+                    </div>
+
+                    <form method="POST" enctype="multipart/form-data" class="form-doi-anh">
+                        <?= csrf_input() ?>
+                        <input type="hidden" name="hanh_dong" value="cap_nhat_avatar">
+                        <label class="nut-doi-anh">
+                            ĐỔI ẢNH ĐẠI DIỆN
+                            <input type="file" name="avatar" accept="image/jpeg,image/png,image/webp" style="display:none;" onchange="this.form.submit()">
+                        </label>
+                    </form>
+                </div>
+
+                <div class="khoi-ten">
+                    <h2 class="ho-so-ten"><?= htmlspecialchars($user['ND_Ten']) ?></h2>
+                    <p class="ho-so-email"><?= htmlspecialchars($user['ND_Email']) ?></p>
+                </div>
             </div>
-
-            <form method="POST" enctype="multipart/form-data" style="margin-bottom:16px;">
-                <?= csrf_input() ?>
-                <input type="hidden" name="hanh_dong" value="cap_nhat_avatar">
-                <label class="nut-doi-anh">
-                    ĐỔI ẢNH ĐẠI DIỆN
-                    <input type="file" name="avatar" accept="image/jpeg,image/png,image/webp" style="display:none;" onchange="this.form.submit()">
-                </label>
-            </form>
-
-            <h2 class="ho-so-ten"><?= htmlspecialchars($user['ND_Ten']) ?></h2>
-            <p class="ho-so-email"><?= htmlspecialchars($user['ND_Email']) ?></p>
 
             <ul class="menu-ho-so">
                 <li><a href="#thong-tin" class="dang-chon">THÔNG TIN CÁ NHÂN</a></li>
@@ -265,7 +282,7 @@ require_once '../includes/header.php';
                 <li>
                     <form method="POST" action="<?= BASE_URL ?>user/logout.php" style="margin:0;">
                         <?= csrf_input() ?>
-                        <button type="submit" class="menu-ho-so a dang-xuat" style="background:none;border:none;padding:14px 0;width:100%;text-align:left;cursor:pointer;">ĐĂNG XUẤT</button>
+                        <button type="submit" class="dang-xuat">ĐĂNG XUẤT</button>
                     </form>
                 </li>
             </ul>
@@ -310,17 +327,17 @@ require_once '../includes/header.php';
                     <div class="hang">
                         <div>
                             <label for="gioi_tinh">Giới tính</label>
-                            <select id="gioi_tinh" name="gioi_tinh" style="width:100%;border:none;border-bottom:1px solid #bbb;padding:8px 0;background:transparent;">
-                                <option value="">Chưa cập nhật</option>
+                            <select id="gioi_tinh" name="gioi_tinh">
                                 <option value="Nam" <?= ($user['ND_GioiTinh'] ?? '') === 'Nam' ? 'selected' : '' ?>>Nam</option>
                                 <option value="Nữ" <?= ($user['ND_GioiTinh'] ?? '') === 'Nữ' ? 'selected' : '' ?>>Nữ</option>
-                                <option value="Khác" <?= ($user['ND_GioiTinh'] ?? '') === 'Khác' ? 'selected' : '' ?>>Khác</option>
                             </select>
                         </div>
                         <div></div>
                     </div>
-                    <button type="submit" class="nut-chinh">LƯU THAY ĐỔI</button>
-                    <button type="reset" class="nut-phu">HỦY</button>
+                    <div class="form-actions">
+                        <button type="submit" class="nut-chinh">LƯU THAY ĐỔI</button>
+                        <button type="reset" class="nut-phu">HỦY</button>
+                    </div>
                 </form>
             </section>
 
@@ -393,20 +410,19 @@ require_once '../includes/header.php';
                 </div>
                 <div class="bao-mat-dong">
                     <div>
-                        <strong style="font-size:12px;letter-spacing:1px;text-transform:uppercase;">Mật khẩu</strong>
+                        <strong>Mật khẩu</strong>
                         <p>Thay đổi mật khẩu đăng nhập của bạn.</p>
                     </div>
                     <button type="button" class="nut-phu" onclick="document.getElementById('form-doi-mat-khau').style.display='block'">ĐỔI MẬT KHẨU</button>
                 </div>
-                <form method="POST" action="" id="form-doi-mat-khau" style="display:none;margin-top:24px;">
+                <form method="POST" action="" id="form-doi-mat-khau" class="ho-so-form" style="display:none;margin-top:24px;">
                     <?= csrf_input() ?>
                     <input type="hidden" name="hanh_dong" value="doi_mat_khau">
-                    <label for="mat_khau_hien_tai">Mật khẩu hiện tại</label>
-                    <input type="password" id="mat_khau_hien_tai" name="mat_khau_hien_tai" required>
-                    <label for="mat_khau_moi">Mật khẩu mới</label>
-                    <input type="password" id="mat_khau_moi" name="mat_khau_moi" placeholder="Ít nhất 8 ký tự" required>
-                    <label for="xac_nhan_mat_khau">Xác nhận mật khẩu mới</label>
-                    <input type="password" id="xac_nhan_mat_khau" name="xac_nhan_mat_khau" required>
+                    <?php
+                    o_mat_khau('mat_khau_hien_tai', 'mat_khau_hien_tai', 'Mật khẩu hiện tại', ['autocomplete' => 'current-password']);
+                    o_mat_khau('mat_khau_moi', 'mat_khau_moi', 'Mật khẩu mới', ['goi_y' => 'Ít nhất 8 ký tự', 'autocomplete' => 'new-password']);
+                    o_mat_khau('xac_nhan_mat_khau', 'xac_nhan_mat_khau', 'Xác nhận mật khẩu mới', ['autocomplete' => 'new-password']);
+                    ?>
                     <button type="submit" class="nut-chinh">ĐỔI MẬT KHẨU</button>
                 </form>
             </section>
@@ -423,6 +439,7 @@ function lop_trang_thai_css(string $trang_thai): string
         'Đã duyệt' => 'da-duyet',
         'Đang thuê' => 'dang-thue',
         'Đã từ chối' => 'da-tu-choi',
+        'Đã hủy' => 'da-huy',
         'Hoàn thành' => 'hoan-thanh',
     ][$trang_thai] ?? 'cho-duyet';
 }

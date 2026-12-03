@@ -6,6 +6,9 @@ require_once __DIR__ . '/../config/db.php';
 $tieu_de_trang = 'Chính sách & Điều khoản - VIBE STUDIO';
 $trang_hien_tai = 'chinh-sach';
 
+// Chế độ nhúng trong popup (trang đăng nhập/đăng ký): ẩn header, footer
+$nhung = (($_GET['nhung'] ?? '') === '1');
+
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
@@ -129,6 +132,31 @@ require_once __DIR__ . '/../includes/header.php';
         .policy-tab { padding: 10px 15px; font-size: 12px; }
     }
 </style>
+
+<?php if ($nhung): ?>
+<style>
+    /* Khi mở trong popup: ẩn header/footer toàn trang, thu gọn khoảng cách */
+    .header, .site-footer, .back-to-top, .vibe-chat-widget { display: none !important; }
+    .policy-page { padding: 16px 22px 36px; min-height: 0; }
+    .policy-header { display: none; }
+    .policy-nav { gap: 4px; margin-bottom: 22px; }
+    .policy-tab { padding: 8px 9px; font-size: 10px; letter-spacing: 0.4px; }
+    .policy-content-section { font-size: 14px; }
+
+    /* Popup hẹp: 4 tab nằm 1 hàng và vuốt ngang, tránh chiếm 4 dòng dọc */
+    @media (max-width: 640px) {
+        .policy-page { padding: 12px 16px 28px; }
+        .policy-nav {
+            flex-wrap: nowrap;
+            justify-content: flex-start;
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+        .policy-nav::-webkit-scrollbar { display: none; }
+        .policy-tab { flex: 0 0 auto; }
+    }
+</style>
+<?php endif; ?>
 
 <main class="policy-page">
     <div class="policy-header">
