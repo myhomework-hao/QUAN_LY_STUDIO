@@ -74,9 +74,9 @@ $ds_trang_phuc_mac_dinh = [
     ['DV_Ma' => 49, 'DV_Ten' => 'Mẫu 5 - Váy Cưới 5',   'DV_HinhAnh' => 'vay5.png'],
     ['DV_Ma' => 50, 'DV_Ten' => 'Mẫu 6 - Váy Cưới 6',   'DV_HinhAnh' => 'vay6.png'],
     ['DV_Ma' => 51, 'DV_Ten' => 'Mẫu 7 - Váy Cưới 7',   'DV_HinhAnh' => 'vay7.png'],
-    ['DV_Ma' => 52, 'DV_Ten' => 'Mẫu 8 - Váy Cưới 8',   'DV_HinhAnh' => 'vay9.png'],
-    ['DV_Ma' => 53, 'DV_Ten' => 'Mẫu 9 - Váy Cưới 9',   'DV_HinhAnh' => 'vay10.png'],
-    ['DV_Ma' => 54, 'DV_Ten' => 'Mẫu 10 - Váy Cưới 10', 'DV_HinhAnh' => 'vay10_2.png'],
+    ['DV_Ma' => 52, 'DV_Ten' => 'Mẫu 8 - Váy Cưới 8',   'DV_HinhAnh' => 'vay8.png'],
+    ['DV_Ma' => 53, 'DV_Ten' => 'Mẫu 9 - Váy Cưới 9',   'DV_HinhAnh' => 'vay9.png'],
+    ['DV_Ma' => 54, 'DV_Ten' => 'Mẫu 10 - Váy Cưới 10', 'DV_HinhAnh' => 'vay10.png'],
     ['DV_Ma' => 55, 'DV_Ten' => 'Mẫu 11 - Váy Cưới 11', 'DV_HinhAnh' => 'vay11.png'],
     ['DV_Ma' => 56, 'DV_Ten' => 'Mẫu 12 - Váy Cưới 12', 'DV_HinhAnh' => 'vay12.png'],
 ];
