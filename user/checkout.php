@@ -274,6 +274,33 @@ $css_rieng = [BASE_URL . 'assets/css/cart.css?v=' . (is_file(__DIR__ . '/../asse
 require_once '../includes/header.php';
 ?>
 
+<style>
+/* Ô nhập đúng điều kiện thì viền xanh, sai thì viền đỏ kèm dòng báo lỗi ngay dưới ô. */
+.checkout-form .field input.truong-khong-hop-le,
+.checkout-form .field select.truong-khong-hop-le,
+.checkout-form .field textarea.truong-khong-hop-le {
+    border-color: #d9534f;
+    background: #fff7f7;
+}
+.checkout-form .field input.truong-hop-le,
+.checkout-form .field select.truong-hop-le,
+.checkout-form .field textarea.truong-hop-le {
+    border-color: #2e7d32;
+    background: #f5fbf5;
+}
+.loi-truong {
+    display: block;
+    margin-top: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    color: #c00;
+    line-height: 1.35;
+}
+.loi-truong:empty {
+    display: none;
+}
+</style>
+
 <section class="page-head" id="pageHead">
     <p class="page-label">CHECKOUT</p>
     <?php if ($dat_hang_thanh_cong) : ?>
@@ -308,7 +335,7 @@ require_once '../includes/header.php';
         </div>
     <?php else : ?>
         <div class="checkout-layout">
-            <form class="checkout-form stack" method="POST" id="checkoutForm">
+            <form class="checkout-form stack" method="POST" id="checkoutForm" novalidate>
 
                 <?= csrf_input() ?>
 
@@ -333,16 +360,20 @@ require_once '../includes/header.php';
                         <div class="card-head"><h2>Thông tin người thuê</h2></div>
                         <div class="card-body">
                             <label class="field full">Họ tên người thuê
-                                <input type="text" name="ten" maxlength="100" required value="<?= htmlspecialchars($ten_nguoi_thue) ?>">
+                                <input type="text" name="ten" maxlength="100" required data-kiem-tra="ten" value="<?= htmlspecialchars($ten_nguoi_thue) ?>">
+                                <small class="loi-truong" data-loi-cho="ten"></small>
                             </label>
                             <label class="field full">Số điện thoại
-                                <input type="tel" name="sdt" maxlength="11" inputmode="numeric" required value="<?= htmlspecialchars($sdt_nguoi_thue) ?>" placeholder="Ví dụ: 0901234567">
+                                <input type="tel" name="sdt" maxlength="11" inputmode="numeric" required data-kiem-tra="sdt" value="<?= htmlspecialchars($sdt_nguoi_thue) ?>" placeholder="Ví dụ: 0901234567">
+                                <small class="loi-truong" data-loi-cho="sdt"></small>
                             </label>
                             <label class="field full">Số CCCD/CMND
-                                <input type="text" name="cccd" maxlength="12" inputmode="numeric" required value="<?= htmlspecialchars($cccd_nguoi_thue) ?>" placeholder="Nhập 9 hoặc 12 chữ số">
+                                <input type="text" name="cccd" maxlength="12" inputmode="numeric" required data-kiem-tra="cccd" value="<?= htmlspecialchars($cccd_nguoi_thue) ?>" placeholder="Nhập 9 hoặc 12 chữ số">
+                                <small class="loi-truong" data-loi-cho="cccd"></small>
                             </label>
                             <label class="field full">Địa chỉ
-                                <input type="text" name="dia_chi" maxlength="255" required value="<?= htmlspecialchars($dia_chi) ?>" placeholder="Số nhà, đường, phường/xã, tỉnh/thành">
+                                <input type="text" name="dia_chi" maxlength="255" required data-kiem-tra="dia_chi" value="<?= htmlspecialchars($dia_chi) ?>" placeholder="Số nhà, đường, phường/xã, tỉnh/thành">
+                                <small class="loi-truong" data-loi-cho="dia_chi"></small>
                             </label>
                             <p style="color:#777; font-size:.9rem;">Đặt giúp người khác? Hãy điền thông tin của người trực tiếp đến thuê. Đơn vẫn nằm trong tài khoản <?= htmlspecialchars($khach['ND_Email']) ?>.</p>
                         </div>
@@ -352,7 +383,8 @@ require_once '../includes/header.php';
                         <div class="card-head"><h2>Ghi chú đơn thuê</h2></div>
                         <div class="card-body">
                             <label class="field full">Ghi chú
-                                <textarea name="note" rows="3" maxlength="1000" placeholder="Ví dụ: concept muốn chụp, số người tham gia…"><?= htmlspecialchars($_POST['note'] ?? '') ?></textarea>
+                                <textarea name="note" rows="3" maxlength="1000" data-kiem-tra="note" placeholder="Ví dụ: concept muốn chụp, số người tham gia…"><?= htmlspecialchars($_POST['note'] ?? '') ?></textarea>
+                                <small class="loi-truong" data-loi-cho="note"></small>
                             </label>
                         </div>
                     </div>
@@ -385,18 +417,21 @@ require_once '../includes/header.php';
                         <div class="card-body">
                             <p style="color:#777; font-size:.9rem;">Thông tin tài khoản để VIBE Studio hoàn tiền nếu đơn bị hủy: hủy trước 48 giờ hoàn 100%, từ 24 đến dưới 48 giờ hoàn 50%, hủy dưới 24 giờ không hoàn. Vui lòng nhập tài khoản chính chủ.</p>
                             <label class="field full">Ngân hàng
-                                <select name="ngan_hang" required>
+                                <select name="ngan_hang" required data-kiem-tra="ngan_hang">
                                     <option value="">-- Chọn ngân hàng --</option>
                                     <?php foreach ($ds_ngan_hang as $bin => $ten_ngan_hang) : ?>
                                         <option value="<?= htmlspecialchars((string) $bin, ENT_QUOTES, 'UTF-8') ?>" <?= $ngan_hang_nhan === (string) $bin ? 'selected' : '' ?>><?= htmlspecialchars($ten_ngan_hang, ENT_QUOTES, 'UTF-8') ?></option>
                                     <?php endforeach; ?>
                                 </select>
+                                <small class="loi-truong" data-loi-cho="ngan_hang"></small>
                             </label>
                             <label class="field full">Số tài khoản
-                                <input type="text" name="so_tk" maxlength="30" required value="<?= htmlspecialchars($so_tk_nhan, ENT_QUOTES, 'UTF-8') ?>" placeholder="Ví dụ: 0123456789">
+                                <input type="text" name="so_tk" maxlength="30" required data-kiem-tra="so_tk" value="<?= htmlspecialchars($so_tk_nhan, ENT_QUOTES, 'UTF-8') ?>" placeholder="Ví dụ: 0123456789">
+                                <small class="loi-truong" data-loi-cho="so_tk"></small>
                             </label>
                             <label class="field full">Chủ tài khoản
-                                <input type="text" name="chu_tk" maxlength="100" required value="<?= htmlspecialchars($chu_tk_nhan, ENT_QUOTES, 'UTF-8') ?>" placeholder="Tên in trên thẻ/tài khoản">
+                                <input type="text" name="chu_tk" maxlength="100" required data-kiem-tra="chu_tk" value="<?= htmlspecialchars($chu_tk_nhan, ENT_QUOTES, 'UTF-8') ?>" placeholder="Tên in trên thẻ/tài khoản">
+                                <small class="loi-truong" data-loi-cho="chu_tk"></small>
                             </label>
                         </div>
                     </div>
@@ -480,5 +515,80 @@ require_once '../includes/header.php';
         </div>
     <?php endif; ?>
 </section>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var form = document.getElementById('checkoutForm');
+    if (!form) return;
+
+    // Cùng điều kiện với phần kiểm tra phía server trong checkout.php.
+    var quyTac = {
+        ten: function (v) { return v !== '' && v.length <= 100; },
+        sdt: function (v) { return /^0[0-9]{9,10}$/.test(v); },
+        cccd: function (v) { return /^(\d{9}|\d{12})$/.test(v); },
+        dia_chi: function (v) { return v !== '' && v.length <= 255; },
+        ngan_hang: function (v) { return v !== ''; },
+        so_tk: function (v) { return /^[0-9A-Za-z]{4,30}$/.test(v); },
+        chu_tk: function (v) { return v !== '' && v.length <= 100; },
+        note: function (v) { return v.length <= 1000; }
+    };
+
+    var thongBaoLoi = {
+        ten: 'Vui lòng nhập họ tên người thuê (tối đa 100 ký tự).',
+        sdt: 'Số điện thoại phải bắt đầu bằng 0 và có 10 hoặc 11 chữ số.',
+        cccd: 'Số CCCD/CMND phải có 9 hoặc 12 chữ số.',
+        dia_chi: 'Vui lòng nhập địa chỉ (tối đa 255 ký tự).',
+        ngan_hang: 'Vui lòng chọn ngân hàng nhận hoàn tiền.',
+        so_tk: 'Số tài khoản phải có 4-30 ký tự chữ hoặc số.',
+        chu_tk: 'Vui lòng nhập tên chủ tài khoản (tối đa 100 ký tự).',
+        note: 'Ghi chú không được dài quá 1000 ký tự.'
+    };
+
+    function kiemTraMot(o) {
+        var ten = o.getAttribute('data-kiem-tra');
+        var giaTri = (o.value || '').trim();
+        var hopLe = quyTac[ten] ? quyTac[ten](giaTri) : true;
+        var oLoi = o.parentElement.querySelector('[data-loi-cho="' + ten + '"]');
+
+        o.classList.toggle('truong-khong-hop-le', !hopLe);
+        // Ô ghi chú không bắt buộc: để trống thì không tô xanh.
+        o.classList.toggle('truong-hop-le', hopLe && (giaTri !== '' || ten !== 'note'));
+
+        if (oLoi) oLoi.textContent = hopLe ? '' : (thongBaoLoi[ten] || 'Giá trị không hợp lệ.');
+        return hopLe;
+    }
+
+    form.querySelectorAll('[data-kiem-tra]').forEach(function (o) {
+        o.addEventListener('blur', function () { kiemTraMot(o); });
+        o.addEventListener('input', function () {
+            if (o.value.trim() !== '' || o.classList.contains('truong-khong-hop-le')) {
+                kiemTraMot(o);
+            }
+        });
+        o.addEventListener('change', function () { kiemTraMot(o); });
+    });
+
+    form.addEventListener('submit', function (e) {
+        var hopLe = true;
+        var oDauTien = null;
+
+        form.querySelectorAll('[data-kiem-tra]').forEach(function (o) {
+            if (!kiemTraMot(o)) {
+                hopLe = false;
+                if (!oDauTien) oDauTien = o;
+            }
+        });
+
+        if (!form.querySelector('input[name="payment"]:checked')) {
+            hopLe = false;
+        }
+
+        if (!hopLe) {
+            e.preventDefault();
+            if (oDauTien) oDauTien.focus();
+        }
+    });
+});
+</script>
 
 <?php require_once '../includes/footer.php'; ?>

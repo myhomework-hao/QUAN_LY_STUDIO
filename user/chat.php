@@ -8,13 +8,13 @@ require_once '../includes/security.php';
 // Trang chat cần phiên đăng nhập: guest được dẫn tới trang đăng nhập trước.
 yeu_cau_dang_nhap();
 
-require_once '../includes/header.php';
-
 $product_id = filter_input(INPUT_GET, 'product_id', FILTER_VALIDATE_INT);
 $product_id = $product_id && $product_id > 0 ? $product_id : null;
 
 $tieu_de_trang = 'Chat hỗ trợ - VIBE STUDIO';
 $trang_hien_tai = 'chat';
+
+require_once '../includes/header.php';
 ?>
 
 <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/chat.css">

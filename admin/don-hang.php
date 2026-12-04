@@ -45,7 +45,7 @@ if ($ma_xem > 0) {
     <section class="panel">
         <div class="panel-head">
             <h2>Đơn <?= h(ma_don_hien_thi($ma_xem)) ?></h2>
-            <a href="don-hang.php<?= ($_SERVER['QUERY_STRING'] ?? '') ? '?' . h($_SERVER['QUERY_STRING']) : '' ?>" class="panel-link">← Danh sách</a>
+            <a href="don-hang.php" class="panel-link">← Danh sách</a>
         </div>
         <dl class="detail-grid">
             <dt>Khách hàng</dt><dd><?= h($don['ND_Ten']) ?> · <?= h($don['ND_Email']) ?></dd>

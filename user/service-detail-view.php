@@ -292,7 +292,7 @@ $css_rieng = [
     BASE_URL . 'assets/css/at.css?v=' . time(),
     BASE_URL . 'assets/css/dich-vu.css?v=' . time()
 ];
-$js_rieng = $has_outfit_picker ? [] : [
+$js_rieng = [
     BASE_URL . 'assets/js/at-chitiet.js?v=' . (is_file(__DIR__ . '/../assets/js/at-chitiet.js') ? filemtime(__DIR__ . '/../assets/js/at-chitiet.js') : time())
 ];
 
@@ -738,13 +738,49 @@ document.addEventListener('DOMContentLoaded', () => {
     bindSizeGroup('#aoDaiSizeNuGroup .size-nu-btn:not([disabled])', sizeNuInput, sizeNuLabel, 'Size');
     bindSizeGroup('#aoDaiSizeNamGroup .size-nam-btn:not([disabled])', sizeNamInput, sizeNamLabel, 'Size');
 
+    // Hiện lỗi thiếu size ngay dưới nút đặt thuê thay vì bật alert của trình duyệt.
+    function hienLoiSize(noiDung) {
+        let hop = bookingForm ? bookingForm.querySelector('.loi-dat-thue-tai-cho') : null;
+        if (!hop && bookingForm) {
+            hop = document.createElement('p');
+            hop.className = 'rental-message loi-dat-thue-tai-cho';
+            hop.setAttribute('role', 'alert');
+            const hangNut = bookingForm.querySelector('.detail-buttons');
+            if (hangNut && hangNut.parentNode) {
+                hangNut.parentNode.insertBefore(hop, hangNut);
+            } else {
+                bookingForm.appendChild(hop);
+            }
+        }
+        if (!hop) return;
+        hop.textContent = noiDung || '';
+        hop.hidden = !noiDung;
+        hop.style.color = noiDung ? '#c00' : '';
+    }
+
+    function xoaLoiSize() {
+        hienLoiSize('');
+        if (sizeNuLabel) sizeNuLabel.style.color = '';
+        if (sizeNamLabel) sizeNamLabel.style.color = '';
+    }
+
     if (bookingForm && <?= $has_size_selector ? 'true' : 'false' ?>) {
         bookingForm.addEventListener('submit', function (event) {
             syncCombinedSize();
             if (!sizeCombinedInput || sizeCombinedInput.value === '') {
                 event.preventDefault();
-                alert('Vui lòng chọn ít nhất một size trước khi đặt thuê.');
+                // Chặn luôn trình xử lý AJAX phía sau để không vừa báo lỗi vừa gửi form.
+                event.stopImmediatePropagation();
+                hienLoiSize('Vui lòng chọn ít nhất một size trước khi đặt thuê.');
+                if (sizeNuLabel) sizeNuLabel.style.color = '#c00';
+                if (sizeNamLabel) sizeNamLabel.style.color = '#c00';
+                return;
             }
+            xoaLoiSize();
+        });
+
+        document.querySelectorAll('#aoDaiSizeNuGroup .size-nu-btn, #aoDaiSizeNamGroup .size-nam-btn, .size-nu-btn, .size-nam-btn').forEach(function (nut) {
+            nut.addEventListener('click', xoaLoiSize);
         });
     }
 });

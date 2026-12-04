@@ -355,7 +355,7 @@ nv_dau('Quản lý dịch vụ', 'dich-vu');
 
             <div class="table-wrap">
                 <table>
-                    <thead><tr><th>Ảnh</th><th>Tên dịch vụ</th><th>Loại</th><th>Giá thuê</th><?= $la_tho_chup ? '' : '<th>Số lượng</th>' ?><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+                    <thead><tr><th>Ảnh</th><th>Tên dịch vụ</th><th>Loại</th><th>Giá thuê</th><?= $la_tho_chup ? '' : '<th>Số lượng</th>' ?><th>Trạng thái</th><?php if (!$la_tho_chup): ?><th>Thao tác</th><?php endif; ?></tr></thead>
                     <tbody>
                         <?php if (!$ds) : ?><tr><td colspan="<?= $la_tho_chup ? 6 : 7 ?>" class="empty">Không tìm thấy dịch vụ nào.</td></tr><?php endif; ?>
                         <?php foreach ($ds as $d) : 
@@ -386,7 +386,7 @@ nv_dau('Quản lý dịch vụ', 'dich-vu');
                                         <?= h($trang_thai_chi_tiet) ?>
                                     </span>
                                 </td>
-                                <td><a href="dich-vu-form.php?id=<?= (int) $d['DV_Ma'] ?>" class="panel-link">Sửa</a></td>
+                                <?php if (!$la_tho_chup): ?><td><a href="dich-vu-form.php?id=<?= (int) $d['DV_Ma'] ?>" class="panel-link">Sửa</a></td><?php endif; ?>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>

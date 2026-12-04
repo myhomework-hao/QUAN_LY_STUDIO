@@ -26,8 +26,8 @@ function tinh_so_don_vi(string $don_vi, string $bat_dau, string $ket_thuc): int
         return max(1, (int) ceil($diff_seconds / 3600));
     }
 
-    // Nếu là ngày: giữ nguyên công thức tính ngày
-    return max(1, (int) round($diff_seconds / 86400));
+    // Nếu là ngày: làm tròn lên theo mỗi 24 giờ (12 giờ = 1 ngày, 25 giờ = 2 ngày)
+    return max(1, (int) ceil($diff_seconds / 86400));
 }
 
 function lay_gio_hang($conn) {

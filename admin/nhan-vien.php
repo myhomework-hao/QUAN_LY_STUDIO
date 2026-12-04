@@ -140,6 +140,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'ngay_vao' => trim((string) ($_POST['ngay_vao'] ?? '')),
             'mat_khau' => (string) ($_POST['mat_khau'] ?? ''),
         ];
+        $nv_cu = $ma_sua > 0 ? lay_nhan_vien($conn, $ma_sua) : null;
+        if ($ma_sua > 0 && !$nv_cu) {
+            dat_thong_bao('Không tìm thấy nhân viên.', 'error');
+            chuyen_huong('nhan-vien.php');
+        }
+
         if ($ma_sua === 0) {
             $du_lieu['ma_nv'] = ma_nhan_vien_tiep_theo($conn, $du_lieu['chuc_vu']);
         } else {
@@ -149,11 +155,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $du_lieu['ma_nv'] = (string) $nv_cu['NV_MaNhanVien'];
             }
-        }
-        $nv_cu = $ma_sua > 0 ? lay_nhan_vien($conn, $ma_sua) : null;
-        if ($ma_sua > 0 && !$nv_cu) {
-            dat_thong_bao('Không tìm thấy nhân viên.', 'error');
-            chuyen_huong('nhan-vien.php');
         }
         $nd_bo_qua = $nv_cu['ND_Ma'] ?? 0;
         $nv_bo_qua = $nv_cu['NV_Ma'] ?? 0;

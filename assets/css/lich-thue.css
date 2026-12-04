@@ -1,18 +1,5 @@
 /* LICH THUE STUDIO */
-
-/* Trang nhân viên chỉ nạp dashboard.css, không nạp common.css/vibe-theme.css
-   nên các biến --ink, --muted... chưa được định nghĩa. Khai báo lại ở đây để
-   màu nút FullCalendar, viền, chữ không bị mất màu (trong suốt). */
-:root {
-    --ink: #111111;
-    --muted: #777777;
-    --line: #dddddd;
-    --soft: #f5f5f5;
-    --cream: #f5f0e8;
-    --brown: #49352b;
-    --font-tieu-de: "Bodoni Moda", "Playfair Display", serif;
-    --font-noi-dung: "Montserrat", sans-serif;
-}
+/* Các biến --ink, --muted, --line, --soft, --cream, --brown được nạp từ common.css + vibe-theme.css. */
 
 .khung-lich {
     max-width: 1200px;
@@ -191,6 +178,17 @@
 
 .fc-now-indicator {
     border-color: #b3261e;
+}
+
+/* Đảm bảo font đồng nhất, dễ đọc cho toàn bộ thành phần văn bản trên lịch */
+.nhan-nho-trang,
+.chu-thich-mau,
+.fc-button,
+.fc-col-header-cell-cushion,
+.fc-event,
+.hop-chi-tiet-box .nhan,
+.hop-chi-tiet-box .gia-tri {
+    font-family: var(--font-noi-dung);
 }
 
 /* Modal */

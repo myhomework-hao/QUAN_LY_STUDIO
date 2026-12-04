@@ -11,6 +11,34 @@ yeu_cau_vai_tro('khachhang');
 
 const SO_LUONG_TOI_DA_MOI_DICH_VU = 20;
 
+// Nhận biết yêu cầu AJAX từ form "Đặt thuê" ở trang chi tiết dịch vụ.
+function la_yeu_cau_ajax(): bool
+{
+    return strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest'
+        || str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json');
+}
+
+// Trả kết quả thêm giỏ hàng: AJAX nhận JSON để hiện lỗi tại chỗ, form thường chuyển trang như cũ.
+function tra_loi_them_gio(string $thong_bao, string $loai, string $chuyen_huong, string $truong_loi = ''): void
+{
+    if (la_yeu_cau_ajax()) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'ok'           => $loai === 'success',
+            'thong_bao'    => $thong_bao,
+            'loi'          => $loai === 'success' ? '' : $thong_bao,
+            'truong_loi'   => $truong_loi,
+            'chuyen_huong' => $chuyen_huong,
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    $_SESSION['thong_bao_dat'] = $thong_bao;
+    $_SESSION['thong_bao_loai'] = $loai;
+    header('Location: ' . $chuyen_huong);
+    exit;
+}
+
 function ten_don_vi_gio_hang(string $don_vi): string
 {
     return nhan_don_vi($don_vi);
@@ -99,9 +127,7 @@ function goi_y_combo(array $cart_items): array
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!csrf_hop_le()) {
-        $_SESSION['thong_bao_dat'] = 'Phiên làm việc đã hết hạn, vui lòng tải lại trang và thử lại.';
-        header('Location: cart.php');
-        exit;
+        tra_loi_them_gio('Phiên làm việc đã hết hạn, vui lòng tải lại trang và thử lại.', 'error', 'cart.php');
     }
 
     $hanh_dong = $_POST['action'] ?? 'add';
@@ -156,10 +182,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt_phong->execute([$phong_chup_id]);
         $ten_phong_db = (string) ($stmt_phong->fetchColumn() ?: '');
         if ($ten_phong_db === '') {
-            $_SESSION['thong_bao_dat'] = 'Phòng chụp đã chọn không còn khả dụng. Vui lòng chọn phòng khác.';
-            $_SESSION['thong_bao_loai'] = 'error';
-            header('Location: cart.php');
-            exit;
+            tra_loi_them_gio('Phòng chụp đã chọn không còn khả dụng. Vui lòng chọn phòng khác.', 'error', 'cart.php', 'phong_chup');
         }
         $phong_chup_ten = $ten_phong_db;
 
@@ -169,9 +192,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $la_goi_hanbok = $ma_dich_vu >= 93 && $ma_dich_vu <= 100;
         $la_goi_trang_phuc = $ma_dich_vu >= 57 && $ma_dich_vu <= 92;
         if (($co_size_database || $la_goi_hanbok || $la_goi_trang_phuc) && $kich_co === '') {
-            $_SESSION['thong_bao_dat'] = 'Vui lòng chọn ít nhất một size trước khi thêm dịch vụ vào giỏ hàng.';
-            header('Location: ' . ($_SERVER['HTTP_REFERER'] ?? 'services.php'));
-            exit;
+            tra_loi_them_gio(
+                'Vui lòng chọn ít nhất một size trước khi thêm dịch vụ vào giỏ hàng.',
+                'error',
+                (string) ($_SERVER['HTTP_REFERER'] ?? 'services.php'),
+                'kich_co'
+            );
         }
 
         // Nếu form không truyền ngày nhận (VD: trang gói cưới service-detail-view.php), tự động lấy ngày mai
@@ -197,24 +223,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // Ràng buộc phía Server: Thời gian trả bắt buộc phải lớn hơn hoặc bằng thời gian nhận (đối với dịch vụ theo ngày/giờ)
         if (!la_don_vi_luot($don_vi_tinh) && strtotime($ket_thuc) <= strtotime($bat_dau)) {
-            $_SESSION['thong_bao_dat'] = 'Thời gian trả phải lớn hơn thời gian nhận!';
-            header('Location: ' . ($_SERVER['HTTP_REFERER'] ?? 'services.php'));
-            exit;
+            tra_loi_them_gio(
+                'Thời gian trả phải lớn hơn thời gian nhận!',
+                'error',
+                (string) ($_SERVER['HTTP_REFERER'] ?? 'services.php'),
+                'thoi_gian'
+            );
         }
 
         $tg = $dv ? thoi_gian_thue((string) $dv['DV_DonViTinh'], $bat_dau, $ket_thuc) : null;
 
         if ($toi_da === 0) {
             $_SESSION['thong_bao_dat'] = 'Dịch vụ này hiện không còn nhận thuê.';
+            $_SESSION['thong_bao_loai'] = 'error';
         } elseif ($tg === null) {
             $_SESSION['thong_bao_dat'] = 'Vui lòng chọn thời gian nhận và trả hợp lệ.';
+            $_SESSION['thong_bao_loai'] = 'error';
         } elseif (!$tu_dong_ngay && strtotime($tg['bat_dau']) <= time()) {
             $_SESSION['thong_bao_dat'] = 'Thời gian nhận đã qua, vui lòng chọn khung giờ khác.';
+            $_SESSION['thong_bao_loai'] = 'error';
         } elseif (!$tu_dong_ngay && strtotime($tg['ket_thuc']) <= time()) {
             $_SESSION['thong_bao_dat'] = 'Thời gian thuê đã qua, vui lòng chọn lại.';
+            $_SESSION['thong_bao_loai'] = 'error';
         } else {
             foreach ($_SESSION['cart'] as $mon_hang_gio) {
                 if (!is_array($mon_hang_gio)) {
+                    continue;
+                }
+                // Cùng một dịch vụ thêm lại thì gộp số lượng, không coi là trùng phòng.
+                if ((int) ($mon_hang_gio['id'] ?? 0) === $ma) {
                     continue;
                 }
                 $ma_phong_gio = (int) ($mon_hang_gio['phong_chup_id'] ?? 0);
@@ -229,10 +266,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($bat_gio !== '' && $ket_gio !== ''
                     && strtotime($tg['bat_dau']) < strtotime($ket_gio)
                     && strtotime($tg['ket_thuc']) > strtotime($bat_gio)) {
-                    $_SESSION['thong_bao_dat'] = 'Phòng chụp ' . $phong_chup_ten . ' đã có trong giỏ hàng ở khung giờ trùng.';
-                    $_SESSION['thong_bao_loai'] = 'error';
-                    header('Location: cart.php');
-                    exit;
+                    tra_loi_them_gio(
+                        'Phòng chụp ' . $phong_chup_ten . ' đã có trong giỏ hàng ở khung giờ trùng.',
+                        'error',
+                        'cart.php',
+                        'phong_chup'
+                    );
                 }
             }
 
@@ -245,10 +284,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $tg['ket_thuc']
                 );
             } catch (DomainException $e) {
-                $_SESSION['thong_bao_dat'] = $e->getMessage();
-                $_SESSION['thong_bao_loai'] = 'error';
-                header('Location: cart.php');
-                exit;
+                tra_loi_them_gio($e->getMessage(), 'error', 'cart.php', 'phong_chup');
             }
 
             // Tạo khóa riêng cho từng sản phẩm + size + trang phục + khung giờ.
@@ -278,11 +314,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['thong_bao_loai'] = 'success';
         }
     } elseif ($hanh_dong === 'update' && $key_item !== '' && isset($_SESSION['cart'][$key_item])) {
-        if ($so_luong <= 0) {
+        $ma_dv = (int) $_SESSION['cart'][$key_item]['id'];
+        $toi_da_cap_nhat = so_luong_toi_da($conn, $ma_dv);
+        if ($so_luong <= 0 || $toi_da_cap_nhat === 0) {
+            // Dịch vụ đã ngừng bán hoặc hết hàng: bỏ khỏi giỏ thay vì giữ số lượng 1.
             unset($_SESSION['cart'][$key_item]);
+            if ($toi_da_cap_nhat === 0) {
+                $_SESSION['thong_bao_dat'] = 'Dịch vụ này hiện không còn nhận thuê nên đã được xóa khỏi giỏ.';
+                $_SESSION['thong_bao_loai'] = 'error';
+            }
         } else {
-            $ma_dv = (int) $_SESSION['cart'][$key_item]['id'];
-            $_SESSION['cart'][$key_item]['qty'] = min(max(1, so_luong_toi_da($conn, $ma_dv)), $so_luong);
+            $_SESSION['cart'][$key_item]['qty'] = min($toi_da_cap_nhat, $so_luong);
         }
     } elseif ($hanh_dong === 'remove' && $key_item !== '') {
         unset($_SESSION['cart'][$key_item]);
@@ -307,6 +349,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($hanh_dong === 'remove_coupon') {
         unset($_SESSION['coupon_code']);
         $_SESSION['thong_bao_dat'] = 'Đã hủy mã giảm giá.';
+    }
+
+    // AJAX: trả JSON để trang chi tiết tự hiện thông báo, không chuyển trang.
+    if (la_yeu_cau_ajax()) {
+        $thong_bao_cuoi = (string) ($_SESSION['thong_bao_dat'] ?? '');
+        $loai_cuoi = (string) ($_SESSION['thong_bao_loai'] ?? '');
+        unset($_SESSION['thong_bao_dat'], $_SESSION['thong_bao_loai']);
+        if ($loai_cuoi === 'success') {
+            $_SESSION['thong_bao_dat'] = $thong_bao_cuoi;
+            $_SESSION['thong_bao_loai'] = 'success';
+        }
+
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'ok'           => $loai_cuoi === 'success',
+            'thong_bao'    => $thong_bao_cuoi,
+            'loi'          => $loai_cuoi === 'success' ? '' : $thong_bao_cuoi,
+            'truong_loi'   => '',
+            'chuyen_huong' => 'cart.php',
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
     }
 
     header('Location: cart.php');

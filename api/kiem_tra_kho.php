@@ -21,7 +21,7 @@ if ($ma_dv <= 0 || $bat_dau === '' || $ket_thuc === '') {
 }
 
 // Lấy tổng kho của dịch vụ từ CSDL
-$stmt = $conn->prepare("SELECT DV_SoLuong, DV_DonViTinh FROM dichvu WHERE DV_Ma = ? AND DV_DangBan = 1");
+$stmt = $conn->prepare("SELECT DV_SoLuong, DV_DonViTinh, DV_Loai FROM dichvu WHERE DV_Ma = ? AND DV_DangBan = 1");
 $stmt->execute([$ma_dv]);
 $dv = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -98,8 +98,68 @@ if ($ma_phong > 0) {
                 'tong_kho' => $tong_kho,
                 'da_dat' => $da_dat,
                 'con_lai' => 0,
+                'loai_loi' => 'phong_chup',
                 'loi' => $e->getMessage()
             ]);
+            exit;
+        }
+    }
+}
+
+// Kiểm tra trùng phòng với các món đang có trong giỏ (cả hai chiều:
+// phòng đặt riêng và dịch vụ có dùng phòng đó) để báo ngay trên trang chi tiết.
+$la_phong_chup = (($dv['DV_Loai'] ?? '') === 'phong_chup');
+if ($la_phong_chup) {
+    $phong_cua_dich_vu = $ma_dv;
+} elseif ($ma_phong > 0) {
+    $phong_cua_dich_vu = $ma_phong;
+} else {
+    // Cùng quy ước với user/cart.php: gói cưới (37-56) dùng phòng Couple, còn lại dùng phòng Hàn Quốc.
+    $phong_cua_dich_vu = ($ma_dv >= 37 && $ma_dv <= 56) ? 13 : 11;
+}
+
+if ($phong_cua_dich_vu > 0 && !empty($_SESSION['cart']) && is_array($_SESSION['cart'])) {
+    $stmt_ten_phong_gio = $conn->prepare("SELECT DV_Ten FROM dichvu WHERE DV_Ma = ? AND DV_Loai = 'phong_chup'");
+    $stmt_ten_phong_gio->execute([$phong_cua_dich_vu]);
+    $ten_phong_gio = (string) ($stmt_ten_phong_gio->fetchColumn() ?: '');
+
+    foreach ($_SESSION['cart'] as $mon_trong_gio) {
+        if (!is_array($mon_trong_gio)) {
+            continue;
+        }
+        $ma_mon = (int) ($mon_trong_gio['id'] ?? 0);
+        if ($ma_mon <= 0 || $ma_mon === $ma_dv) {
+            continue; // bỏ qua chính dịch vụ đang được thêm lại
+        }
+
+        $phong_mon = (int) ($mon_trong_gio['phong_chup_id'] ?? 0);
+        if ($phong_mon <= 0 && $ma_mon === $phong_cua_dich_vu) {
+            $phong_mon = $ma_mon;
+        }
+        if ($phong_mon !== $phong_cua_dich_vu) {
+            continue;
+        }
+
+        $bat_mon = strtotime((string) ($mon_trong_gio['bat_dau'] ?? ''));
+        $ket_mon = strtotime((string) ($mon_trong_gio['ket_thuc'] ?? ''));
+        if ($bat_mon === false) {
+            continue;
+        }
+        // Dịch vụ tính theo lượt lưu ket_thuc = bat_dau; quy đổi thành 1 giờ như cart_helper.
+        if ($ket_mon === false || $ket_mon <= $bat_mon) {
+            $ket_mon = $bat_mon + THOI_LUONG_LUOT_GIAY;
+        }
+
+        if (strtotime($tg['bat_dau']) < $ket_mon && strtotime($tg['ket_thuc']) > $bat_mon) {
+            echo json_encode([
+                'tong_kho' => $tong_kho,
+                'da_dat' => $da_dat,
+                'con_lai' => 0,
+                'loai_loi' => 'phong_chup',
+                'loi' => 'Phòng chụp ' . ($ten_phong_gio !== '' ? $ten_phong_gio : 'đã chọn')
+                    . ' đã có trong giỏ hàng ở khung giờ này. Mỗi phòng chỉ phục vụ một lượt,'
+                    . ' vui lòng chọn khung giờ khác hoặc xóa món đang trùng.'
+            ], JSON_UNESCAPED_UNICODE);
             exit;
         }
     }

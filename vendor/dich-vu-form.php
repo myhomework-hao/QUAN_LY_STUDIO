@@ -10,6 +10,11 @@ if ($ma_sua <= 0) {
     dat_thong_bao('Chỉ quản trị viên mới được thêm dịch vụ.', 'error');
     chuyen_huong('my-services.php');
 }
+if ($la_tho_chup) {
+    dat_thong_bao('Tài khoản thợ chụp chỉ được xem gói và đơn phụ trách.', 'error');
+    chuyen_huong('my-services.php');
+}
+
 $dv_cu = null;
 if ($ma_sua > 0) {
     $dv_cu = lay_mot($conn, "SELECT * FROM dichvu WHERE DV_Ma = ?", [$ma_sua]);

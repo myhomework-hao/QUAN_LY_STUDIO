@@ -128,6 +128,7 @@ function nv_dau(string $tieu_de, string $muc_chon): void
     $menu = $la_tho_chup
         ? [
             'dich-vu' => ['Gói phụ trách', 'my-services.php'],
+            'lich' => ['Lịch thuê', 'lich-thue.php'],
             'don' => ['Đơn đảm nhận', 'vendor-orders.php'],
         ]
         : [
