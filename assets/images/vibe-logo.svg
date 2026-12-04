@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 380 100" role="img" aria-labelledby="title">
+  <title id="title">VIBE Studio - Camera va anh chup</title>
+
+  <!-- Máy ảnh tối giản nhưng đủ nét để nhìn ra lĩnh vực quay/chụp -->
+  <g transform="translate(7 11)" fill="none" stroke="#111111" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 24h17l7-11h30l7 11h16a8 8 0 0 1 8 8v42H3z"/>
+    <circle cx="45" cy="49" r="20"/>
+  </g>
+
+  <!-- Ba gương phản chiếu tạo hình ống kính mang cảm giác thiết bị quay/chụp -->
+  <g transform="translate(52 60)" fill="#111111">
+    <path d="M0-22L14-14L7-4L-8-9Z"/>
+    <path d="M14-14L19 2L5 8L7-4Z"/>
+    <path d="M19 2L6 16L-6 9L5 8Z"/>
+    <path d="M6 16L-12 11L-11-3L-6 9Z"/>
+    <path d="M-12 11L-20-6L-8-9L-11-3Z"/>
+    <path d="M-20-6L-9-21L-8-9Z"/>
+  </g>
+
+  <g font-family="Bodoni Moda, Playfair Display, serif">
+    <text x="108" y="54" fill="#111111" font-size="48" font-weight="600" letter-spacing="2">VIBE</text>
+  </g>
+  <text x="111" y="79" fill="#777777" font-family="Montserrat, Arial, sans-serif"
+        font-size="14" font-weight="600" letter-spacing="9">STUDIO</text>
+</svg>

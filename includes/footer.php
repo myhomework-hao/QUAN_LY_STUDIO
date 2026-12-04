@@ -20,15 +20,15 @@ $js_rieng = $js_rieng ?? [];
     }
 
     .footer-logo {
-        font-size: 24px;
-        font-weight: 600;
-        letter-spacing: -1px;
-        color: #ffffff;
+        display: inline-flex;
+        align-items: center;
     }
 
-    .footer-logo span {
-        font-weight: 300;
-        color: #888888;
+    .footer-logo img {
+        width: 210px;
+        height: 58px;
+        display: block;
+        filter: brightness(0) invert(1);
     }
 
     .footer-brand .footer-slogan {
@@ -143,7 +143,7 @@ $js_rieng = $js_rieng ?? [];
         <!-- Cột 1: Thông tin thương hiệu -->
         <div class="footer-brand">
             <div class="footer-logo">
-                <strong>VIBE</strong><span>STUDIO</span>
+                <img src="<?= BASE_URL ?>assets/images/vibe-logo.svg" alt="VIBE Studio">
             </div>
             <p class="footer-slogan">Không gian sáng tạo & giải pháp cho thuê thiết bị chụp ảnh chuyên nghiệp.</p>
         </div>

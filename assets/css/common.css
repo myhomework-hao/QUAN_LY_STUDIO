@@ -25,6 +25,25 @@
     --font-noi-dung: "Montserrat", sans-serif;
 }
 
+/* Chuẩn font dùng chung toàn trang */
+body,
+button,
+input,
+select,
+textarea {
+    font-family: "Montserrat", sans-serif !important;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+.vibe-heading {
+    font-family: "Bodoni Moda", "Playfair Display", serif !important;
+}
+
 * {
     margin: 0;
     padding: 0;

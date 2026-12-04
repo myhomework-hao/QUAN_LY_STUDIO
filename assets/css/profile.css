@@ -15,8 +15,8 @@
     --border-light: #e6e2da;
     --border-strong: #1a1917;
     --radius: 6px;
-    --font-serif: "Cormorant Garamond", "Playfair Display", Georgia, serif;
-    --font-sans: "Manrope", "Montserrat", sans-serif;
+    --font-serif: "Bodoni Moda", "Playfair Display", Georgia, serif;
+    --font-sans: "Montserrat", sans-serif;
     --ho-so-pad: max(24px, calc((100% - 1112px) / 2));
 
     background: var(--bg-page);
