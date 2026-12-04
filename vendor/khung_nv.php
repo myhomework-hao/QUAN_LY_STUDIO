@@ -127,7 +127,7 @@ function nv_dau(string $tieu_de, string $muc_chon): void
         'lich' => ['Lịch thuê', 'lich-thue.php'],
         'khoa-lich' => ['Khóa lịch', 'khoa-lich.php'],
         'don' => ['Đơn thuê', 'vendor-orders.php'],
-            'chat' => ['Chat khách hàng', 'chat.php'],
+            'chat' => ['Chat', 'chat.php'],
     ];
     $thong_bao = $_SESSION['nv_thong_bao'] ?? null;
     unset($_SESSION['nv_thong_bao']);

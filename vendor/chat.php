@@ -1,12 +1,12 @@
 <?php
 require_once __DIR__ . '/khung_nv.php';
 
-nv_dau('Chat khách hàng', 'chat');
+nv_dau('Chat', 'chat');
 ?>
 
 <div class="nv-chat">
     <div class="nv-chat__header">
-        <h1>Chat khách hàng</h1>
+        <h1>Chat</h1>
         <p>Tiếp nhận và phản hồi tin nhắn của khách hàng theo thời gian thực.</p>
     </div>
 
