@@ -149,11 +149,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$empty) {
     if ($loi_form === '') {
         try {
             // Kiểm tra nhanh còn chỗ trước khi chuyển sang bước cọc/thanh toán (A2: chưa tạo đơn).
+            $phong_da_chon = [];
             foreach ($cac_dong as $dong) {
+                $ma_phong_dong = (int) ($dong['item']['phong_chup_id'] ?? 0);
+                if ($ma_phong_dong <= 0 && (string) ($dong['item']['loai'] ?? '') === 'phong_chup') {
+                    $ma_phong_dong = (int) $dong['item']['id'];
+                }
+                $ten_phong_dong = (string) ($dong['item']['phong_chup_ten'] ?? '');
+                foreach ($phong_da_chon as $phong_cu) {
+                    if ((int) $phong_cu['id'] === $ma_phong_dong && $ma_phong_dong > 0
+                        && strtotime($dong['tg']['bat_dau']) < strtotime($phong_cu['ket_thuc'])
+                        && strtotime($dong['tg']['ket_thuc']) > strtotime($phong_cu['bat_dau'])) {
+                        throw new DomainException('Phòng chụp ' . ($ten_phong_dong !== '' ? $ten_phong_dong : 'đã chọn') . ' bị trùng khung giờ trong giỏ hàng.');
+                    }
+                }
+                if ($ma_phong_dong > 0) {
+                    $phong_da_chon[] = [
+                        'id' => $ma_phong_dong,
+                        'bat_dau' => $dong['tg']['bat_dau'],
+                        'ket_thuc' => $dong['tg']['ket_thuc'],
+                    ];
+                }
+                $kich_co_check = (string) ($dong['item']['kich_co'] ?? '');
+                $ma_dich_vu_check = (int) $dong['item']['id'];
+                if ($ma_dich_vu_check >= 93 && $ma_dich_vu_check <= 100) {
+                    $kich_co_check = '';
+                } else {
+                    $stmt_size_check = $conn->prepare(
+                        "SELECT COUNT(*) FROM dichvu_kichco WHERE DV_Ma = ? AND DVK_DangHoatDong = 1"
+                    );
+                    $stmt_size_check->execute([$ma_dich_vu_check]);
+                    if ((int) $stmt_size_check->fetchColumn() === 0) {
+                        $kich_co_check = '';
+                    }
+                }
                 kiem_tra_con_cho(
                     $conn, (int) $dong['item']['id'], $dong['item']['ten'],
                     $dong['tg']['bat_dau'], $dong['tg']['ket_thuc'], (int) $dong['item']['qty'],
-                    (string) $dong['item']['kich_co']
+                    $kich_co_check
+                );
+                kiem_tra_phong_chup(
+                    $conn,
+                    (int) ($dong['item']['phong_chup_id'] ?? 0),
+                    (string) ($dong['item']['phong_chup_ten'] ?? ''),
+                    $dong['tg']['bat_dau'],
+                    $dong['tg']['ket_thuc']
                 );
             }
 
@@ -178,6 +218,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$empty) {
                         : [],
                     'qty'      => (int) $dong['item']['qty'],
                     'kich_co'  => (string) ($dong['item']['kich_co'] ?? ''),
+                    'trang_phuc_id' => (string) ($dong['item']['trang_phuc_id'] ?? ''),
+                    'trang_phuc_anh' => (string) ($dong['item']['trang_phuc_anh'] ?? ''),
+                    'trang_phuc_ten' => (string) ($dong['item']['trang_phuc_ten'] ?? ''),
+                    'phong_chup_id' => (int) ($dong['item']['phong_chup_id'] ?? 0),
+                    'phong_chup_ten' => (string) ($dong['item']['phong_chup_ten'] ?? ''),
                     'bat_dau'  => $dong['tg']['bat_dau'],
                     'ket_thuc' => $dong['tg']['ket_thuc'],
                     'gia'      => (float) $dong['item']['gia'],
@@ -377,6 +422,17 @@ require_once '../includes/header.php';
                                         <span class="summary-item-name"><?= htmlspecialchars($item['ten']) ?> × <?= (int) $item['qty'] ?></span>
                                         <?php if (!empty($item['kich_co'])) : ?>
                                             <small class="summary-item-size">Size: <?= htmlspecialchars($item['kich_co']) ?></small>
+                                        <?php endif; ?>
+                                        <?php
+                                        $ten_mau_checkout = (string) ($item['trang_phuc_ten'] ?? '');
+                                        $anh_mau_checkout = (string) ($item['trang_phuc_anh'] ?? '');
+                                        $mau_checkout = str_replace('|', ' + ', $ten_mau_checkout !== '' ? $ten_mau_checkout : $anh_mau_checkout);
+                                        ?>
+                                        <?php if ($mau_checkout !== '') : ?>
+                                            <small class="summary-item-size">Mẫu: <?= htmlspecialchars($mau_checkout) ?></small>
+                                        <?php endif; ?>
+                                        <?php if (!empty($item['phong_chup_ten'])) : ?>
+                                            <small class="summary-item-size">Phòng chụp: <?= htmlspecialchars($item['phong_chup_ten']) ?></small>
                                         <?php endif; ?>
                                         <?php if ($item['loai'] === 'phong_chup' && !empty($item['bo_phan'])) : ?>
                                             <small class="summary-item-size">Món trong phòng: <?= htmlspecialchars(implode(', ', $item['bo_phan']), ENT_QUOTES, 'UTF-8') ?></small>

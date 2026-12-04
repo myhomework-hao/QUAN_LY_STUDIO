@@ -13,6 +13,7 @@ $ma_dv = (int) ($_GET['id'] ?? 0);
 $bat_dau = trim($_GET['bat_dau'] ?? '');
 $ket_thuc = trim($_GET['ket_thuc'] ?? '');
 $kich_co = trim((string) ($_GET['kich_co'] ?? ''));
+$ma_phong = (int) ($_GET['phong_chup_id'] ?? 0);
 
 if ($ma_dv <= 0 || $bat_dau === '' || $ket_thuc === '') {
     echo json_encode(['con_lai' => 0, 'loi' => 'Thiếu thông tin']);
@@ -75,6 +76,34 @@ $stmt_dat->execute($tham_so_dat);
 $da_dat = (int) $stmt_dat->fetchColumn();
 
 $con_lai = max(0, $tong_kho - $da_dat);
+
+if ($ma_phong > 0) {
+    $stmt_phong = $conn->prepare(
+        "SELECT DV_Ten FROM dichvu
+         WHERE DV_Ma = ? AND DV_Loai = 'phong_chup' AND DV_DangBan = 1"
+    );
+    $stmt_phong->execute([$ma_phong]);
+    $ten_phong = (string) ($stmt_phong->fetchColumn() ?: '');
+    if ($ten_phong !== '') {
+        try {
+            kiem_tra_phong_chup(
+                $conn,
+                $ma_phong,
+                $ten_phong,
+                $tg['bat_dau'],
+                $tg['ket_thuc']
+            );
+        } catch (DomainException $e) {
+            echo json_encode([
+                'tong_kho' => $tong_kho,
+                'da_dat' => $da_dat,
+                'con_lai' => 0,
+                'loi' => $e->getMessage()
+            ]);
+            exit;
+        }
+    }
+}
 
 echo json_encode([
     'tong_kho' => $tong_kho,

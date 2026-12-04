@@ -46,6 +46,14 @@ function lay_gio_hang($conn) {
         $bat_dau = (string) ($item['bat_dau'] ?? '');
         $ket_thuc = (string) ($item['ket_thuc'] ?? '');
         $kich_co = (string) ($item['kich_co'] ?? '');
+        $kich_co_nu = (string) ($item['kich_co_nu'] ?? '');
+        $kich_co_nam = (string) ($item['kich_co_nam'] ?? '');
+        $trang_phuc_id = (string) ($item['trang_phuc_id'] ?? '');
+        $trang_phuc_anh = (string) ($item['trang_phuc_anh'] ?? '');
+        $trang_phuc_ten = (string) ($item['trang_phuc_ten'] ?? '');
+        $phong_chup_id = (int) ($item['phong_chup_id'] ?? 0);
+        $phong_chup_ten = (string) ($item['phong_chup_ten'] ?? '');
+        $bo_phan = is_array($item['bo_phan'] ?? null) ? array_values($item['bo_phan']) : [];
 
         if ($id <= 0) {
             continue;
@@ -67,6 +75,14 @@ function lay_gio_hang($conn) {
             $product['bat_dau'] = $bat_dau;
             $product['ket_thuc'] = $ket_thuc;
             $product['kich_co'] = $kich_co;
+            $product['kich_co_nu'] = $kich_co_nu;
+            $product['kich_co_nam'] = $kich_co_nam;
+            $product['trang_phuc_id'] = $trang_phuc_id;
+            $product['trang_phuc_anh'] = $trang_phuc_anh;
+            $product['trang_phuc_ten'] = $trang_phuc_ten;
+            $product['phong_chup_id'] = $phong_chup_id;
+            $product['phong_chup_ten'] = $phong_chup_ten;
+            $product['bo_phan'] = $bo_phan;
             $product['so_don_vi'] = tinh_so_don_vi((string) $product['don_vi'], (string) $bat_dau, (string) $ket_thuc);
             $product['subtotal'] = (int) $product['gia'] * $product['so_don_vi'] * $qty;
 
@@ -116,6 +132,71 @@ function thoi_gian_thue(string $don_vi, string $bat_dau, string $ket_thuc): ?arr
     ];
 }
 
+function kiem_tra_phong_chup(PDO $conn, int $ma_phong, string $ten_phong, string $bat_dau, string $ket_thuc, int $ma_don_bo_qua = 0): void
+{
+    if ($ma_phong <= 0 || $ten_phong === '') {
+        return;
+    }
+
+    $khoa_dong = $conn->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' FOR UPDATE' : '';
+    $stmt = $conn->prepare(
+        "SELECT DV_SoLuong FROM dichvu
+         WHERE DV_Ma = ? AND DV_Loai = 'phong_chup' AND DV_DangBan = 1"
+        . $khoa_dong
+    );
+    $stmt->execute([$ma_phong]);
+    $tong_phong = $stmt->fetchColumn();
+    if ($tong_phong === false) {
+        throw new DomainException('Phòng chụp đã chọn không còn khả dụng.');
+    }
+
+    $bo_qua = $ma_don_bo_qua > 0 ? ' AND d.DDL_Ma <> ?' : '';
+    $stmt = $conn->prepare(
+        "SELECT COALESCE(SUM(c.CTD_SoLuong), 0)
+         FROM chitietdon c
+         JOIN dondatlich d ON d.DDL_Ma = c.DDL_Ma
+         WHERE c.DV_Ma = ?
+           AND d.DDL_TrangThai IN ('Chờ duyệt', 'Đã duyệt')"
+           . $bo_qua
+           . " AND c.CTD_BatDau < ? AND c.CTD_KetThuc > ?"
+    );
+    $tham_so = [$ma_phong];
+    if ($ma_don_bo_qua > 0) {
+        $tham_so[] = $ma_don_bo_qua;
+    }
+    array_push($tham_so, $ket_thuc, $bat_dau);
+    $stmt->execute($tham_so);
+    $da_dat_le = (int) $stmt->fetchColumn();
+
+    $stmt = $conn->prepare(
+        "SELECT COUNT(*)
+         FROM dondatlich d
+         WHERE d.DDL_TrangThai IN ('Chờ duyệt', 'Đã duyệt')
+           AND d.DDL_GhiChu LIKE ?"
+           . $bo_qua
+           . " AND EXISTS (
+               SELECT 1 FROM chitietdon c
+               WHERE c.DDL_Ma = d.DDL_Ma
+                 AND c.CTD_BatDau < ? AND c.CTD_KetThuc > ?
+           )"
+    );
+    $tham_so_goi = ['%Phòng chụp: ' . $ten_phong . '%'];
+    if ($ma_don_bo_qua > 0) {
+        $tham_so_goi[] = $ma_don_bo_qua;
+    }
+    array_push($tham_so_goi, $ket_thuc, $bat_dau);
+    $stmt->execute($tham_so_goi);
+    $da_dat_goi = (int) $stmt->fetchColumn();
+
+    $tong_da_dat = $da_dat_le + $da_dat_goi;
+    if ($tong_da_dat + 1 > (int) $tong_phong) {
+        throw new DomainException(
+            $ten_phong . ' đã được đặt trong khung giờ ' 
+            . dinh_dang_ngay_gio($bat_dau) . ' - ' . dinh_dang_ngay_gio($ket_thuc) . '.'
+        );
+    }
+}
+
 function kiem_tra_con_cho(PDO $conn, int $ma_dich_vu, string $ten, string $bat_dau, string $ket_thuc, int $so_luong, string $kich_co = '', int $ma_don_bo_qua = 0): void
 {
     $khoa_dong = $conn->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' FOR UPDATE' : '';
@@ -132,35 +213,52 @@ function kiem_tra_con_cho(PDO $conn, int $ma_dich_vu, string $ten, string $bat_d
         throw new DomainException($ten . ' hiện không còn nhận thuê.');
     }
 
-    // Trang phục có size: tồn kho tính theo dichvu_kichco của đúng size, không theo tổng dịch vụ.
+    // Size ghép "Nữ: M | Nam: L": kiểm tra từng size S/M/L, không tìm chuỗi ghép trong dichvu_kichco.
+    $ds_size = [];
     if ($kich_co !== '') {
-        $stmt = $conn->prepare(
-            "SELECT DVK_SoLuong FROM dichvu_kichco WHERE DV_Ma = ? AND DVK_Ten = ? AND DVK_DangHoatDong = 1" . $khoa_dong
-        );
-        $stmt->execute([$ma_dich_vu, $kich_co]);
-        $tong_theo_size = $stmt->fetchColumn();
-
-        if ($tong_theo_size === false) {
-            throw new DomainException($ten . ' không còn nhận thuê size ' . $kich_co . '.');
+        $phan_size = explode('|', $kich_co);
+        foreach ($phan_size as $phan) {
+            $phan = trim($phan);
+            if ($phan === '') continue;
+            if (preg_match('/^(?:Nữ|Nam)\s*:\s*(.+)$/iu', $phan, $khop)) {
+                $phan = trim($khop[1]);
+            }
+            $ds_size[] = $phan;
         }
-
-        $tong_so_luong = $tong_theo_size;
+        $ds_size = array_values(array_unique($ds_size));
     }
 
-    // Đếm số lượng đã bị các đơn Chờ duyệt/Đã duyệt chiếm trong khung giờ giao nhau.
-    if ($kich_co !== '') {
-        $stmt = $conn->prepare(
-            "SELECT COALESCE(SUM(c.CTD_SoLuong), 0)
-             FROM chitietdon c
-             JOIN dondatlich d ON d.DDL_Ma = c.DDL_Ma
-             WHERE c.DV_Ma = ? AND c.CTD_KichCo = ?
-               AND d.DDL_TrangThai IN ('Chờ duyệt', 'Đã duyệt')" . $bo_qua . "
-               AND c.CTD_BatDau < ? AND c.CTD_KetThuc > ?"
-        );
-        $tham_so = [$ma_dich_vu, $kich_co];
-        if ($ma_don_bo_qua > 0) { $tham_so[] = $ma_don_bo_qua; }
-        array_push($tham_so, $ket_thuc, $bat_dau);
-        $stmt->execute($tham_so);
+    if ($ds_size) {
+        foreach ($ds_size as $size_check) {
+            $stmt = $conn->prepare(
+                "SELECT DVK_SoLuong FROM dichvu_kichco WHERE DV_Ma = ? AND DVK_Ten = ? AND DVK_DangHoatDong = 1" . $khoa_dong
+            );
+            $stmt->execute([$ma_dich_vu, $size_check]);
+            $tong_theo_size = $stmt->fetchColumn();
+
+            if ($tong_theo_size === false) {
+                throw new DomainException($ten . ' không còn nhận thuê size ' . $size_check . '.');
+            }
+
+            $stmt = $conn->prepare(
+                "SELECT COALESCE(SUM(c.CTD_SoLuong), 0)
+                 FROM chitietdon c
+                 JOIN dondatlich d ON d.DDL_Ma = c.DDL_Ma
+                 WHERE c.DV_Ma = ? AND c.CTD_KichCo LIKE ?
+                   AND d.DDL_TrangThai IN ('Chờ duyệt', 'Đã duyệt')" . $bo_qua . "
+                   AND c.CTD_BatDau < ? AND c.CTD_KetThuc > ?"
+            );
+            $tham_so = [$ma_dich_vu, '%' . $size_check . '%'];
+            if ($ma_don_bo_qua > 0) { $tham_so[] = $ma_don_bo_qua; }
+            array_push($tham_so, $ket_thuc, $bat_dau);
+            $stmt->execute($tham_so);
+            $da_dat = (int) $stmt->fetchColumn();
+
+            if ($da_dat + $so_luong > (int) $tong_theo_size) {
+                $con_lai = max(0, (int) $tong_theo_size - $da_dat);
+                throw new DomainException($ten . ' size ' . $size_check . ' không đủ số lượng trong khung thời gian đã chọn (còn ' . $con_lai . ').');
+            }
+        }
     } else {
         $stmt = $conn->prepare(
             "SELECT COALESCE(SUM(c.CTD_SoLuong), 0)
@@ -174,12 +272,12 @@ function kiem_tra_con_cho(PDO $conn, int $ma_dich_vu, string $ten, string $bat_d
         if ($ma_don_bo_qua > 0) { $tham_so[] = $ma_don_bo_qua; }
         array_push($tham_so, $ket_thuc, $bat_dau);
         $stmt->execute($tham_so);
-    }
-    $da_dat = (int) $stmt->fetchColumn();
+        $da_dat = (int) $stmt->fetchColumn();
 
-    if ($da_dat + $so_luong > (int) $tong_so_luong) {
-        $con_lai = max(0, (int) $tong_so_luong - $da_dat);
-        throw new DomainException($ten . ' không đủ số lượng trong khung thời gian đã chọn (còn ' . $con_lai . ').');
+        if ($da_dat + $so_luong > (int) $tong_so_luong) {
+            $con_lai = max(0, (int) $tong_so_luong - $da_dat);
+            throw new DomainException($ten . ' không đủ số lượng trong khung thời gian đã chọn (còn ' . $con_lai . ').');
+        }
     }
 
     $stmt = $conn->prepare(

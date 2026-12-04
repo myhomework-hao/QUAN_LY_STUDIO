@@ -16,6 +16,10 @@ function danh_sach_bo_phan_hu_hong(?string $mo_ta_chi_tiet, ?string $mo_ta): arr
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if ($la_tho_chup) {
+        dat_thong_bao('Tài khoản thợ chụp chỉ được xem gói và đơn phụ trách.', 'error');
+        chuyen_huong('my-services.php');
+    }
     $dich = ve_trang_truoc('my-services.php');
     if (!csrf_hop_le()) {
         dat_thong_bao('Phiên làm việc không hợp lệ, vui lòng thử lại.', 'error');
@@ -114,16 +118,58 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     chuyen_huong($dich);
 }
 
-$don_cho = (int) gia_tri($conn, "SELECT COUNT(*) FROM dondatlich WHERE DDL_TrangThai = ?", [TRANG_THAI_CHO_DUYET]);
-$don_sap_toi = (int) gia_tri(
-    $conn,
-    "SELECT COUNT(*) FROM dondatlich WHERE DDL_TrangThai = ?
-       AND DDL_Ma IN (SELECT DDL_Ma FROM chitietdon WHERE CTD_KetThuc >= ?)",
-    [TRANG_THAI_DA_DUYET, date('Y-m-d H:i:s')]
-);
-$don_toi_xu_ly = (int) gia_tri($conn, "SELECT COUNT(*) FROM dondatlich WHERE NV_Ma = ? OR NV_MaHoanThanh = ?", [$ma_nhan_vien, $ma_nhan_vien]);
-$dv_hien = (int) gia_tri($conn, "SELECT COUNT(*) FROM dichvu WHERE DV_DangBan = 1");
-$dv_tong = (int) gia_tri($conn, "SELECT COUNT(*) FROM dichvu");
+if ($la_tho_chup) {
+    $dieu_kien_tho = "EXISTS (
+        SELECT 1 FROM chitietdon ct
+        JOIN phancong_tho_chup pt ON pt.DV_Ma = ct.DV_Ma
+        WHERE ct.DDL_Ma = d.DDL_Ma
+          AND pt.NV_Ma = ? AND pt.PTC_DangHoatDong = 1
+    )";
+    $don_cho = (int) gia_tri(
+        $conn,
+        "SELECT COUNT(*) FROM dondatlich d WHERE d.DDL_TrangThai = ? AND $dieu_kien_tho",
+        [TRANG_THAI_CHO_DUYET, $ma_nhan_vien]
+    );
+    $don_sap_toi = (int) gia_tri(
+        $conn,
+        "SELECT COUNT(*) FROM dondatlich d
+         WHERE d.DDL_TrangThai = ? AND d.DDL_Ma IN (
+             SELECT DDL_Ma FROM chitietdon WHERE CTD_KetThuc >= ?
+         ) AND $dieu_kien_tho",
+        [TRANG_THAI_DA_DUYET, date('Y-m-d H:i:s'), $ma_nhan_vien]
+    );
+    $don_toi_xu_ly = (int) gia_tri(
+        $conn,
+        "SELECT COUNT(*) FROM dondatlich d
+         WHERE $dieu_kien_tho",
+        [$ma_nhan_vien]
+    );
+    $dv_hien = (int) gia_tri(
+        $conn,
+        "SELECT COUNT(*) FROM dichvu dv
+         JOIN phancong_tho_chup pt ON pt.DV_Ma = dv.DV_Ma
+         WHERE pt.NV_Ma = ? AND pt.PTC_DangHoatDong = 1 AND dv.DV_DangBan = 1",
+        [$ma_nhan_vien]
+    );
+    $dv_tong = (int) gia_tri(
+        $conn,
+        "SELECT COUNT(*) FROM dichvu dv
+         JOIN phancong_tho_chup pt ON pt.DV_Ma = dv.DV_Ma
+         WHERE pt.NV_Ma = ? AND pt.PTC_DangHoatDong = 1",
+        [$ma_nhan_vien]
+    );
+} else {
+    $don_cho = (int) gia_tri($conn, "SELECT COUNT(*) FROM dondatlich WHERE DDL_TrangThai = ?", [TRANG_THAI_CHO_DUYET]);
+    $don_sap_toi = (int) gia_tri(
+        $conn,
+        "SELECT COUNT(*) FROM dondatlich WHERE DDL_TrangThai = ?
+           AND DDL_Ma IN (SELECT DDL_Ma FROM chitietdon WHERE CTD_KetThuc >= ?)",
+        [TRANG_THAI_DA_DUYET, date('Y-m-d H:i:s')]
+    );
+    $don_toi_xu_ly = (int) gia_tri($conn, "SELECT COUNT(*) FROM dondatlich WHERE NV_Ma = ? OR NV_MaHoanThanh = ?", [$ma_nhan_vien, $ma_nhan_vien]);
+    $dv_hien = (int) gia_tri($conn, "SELECT COUNT(*) FROM dichvu WHERE DV_DangBan = 1");
+    $dv_tong = (int) gia_tri($conn, "SELECT COUNT(*) FROM dichvu");
+}
 
 $tu_khoa = trim((string) ($_GET['q'] ?? ''));
 $loai = $_GET['loai'] ?? '';
@@ -143,6 +189,14 @@ if ($hien === '1') {
           AND b.BCHH_BoPhan IS NOT NULL AND TRIM(b.BCHH_BoPhan) <> ''
     )))";
     array_push($tham_so, 0, 'phong_chup', 'Đã xử lý');
+}
+if ($la_tho_chup) {
+    $dieu_kien[] = "EXISTS (
+        SELECT 1 FROM phancong_tho_chup pt
+        WHERE pt.DV_Ma = dichvu.DV_Ma
+          AND pt.NV_Ma = ? AND pt.PTC_DangHoatDong = 1
+    )";
+    $tham_so[] = $ma_nhan_vien;
 }
 $where = implode(' AND ', $dieu_kien);
 
@@ -301,9 +355,9 @@ nv_dau('Quản lý dịch vụ', 'dich-vu');
 
             <div class="table-wrap">
                 <table>
-                    <thead><tr><th>Ảnh</th><th>Tên dịch vụ</th><th>Loại</th><th>Giá thuê</th><th>Số lượng</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+                    <thead><tr><th>Ảnh</th><th>Tên dịch vụ</th><th>Loại</th><th>Giá thuê</th><?= $la_tho_chup ? '' : '<th>Số lượng</th>' ?><th>Trạng thái</th><th>Thao tác</th></tr></thead>
                     <tbody>
-                        <?php if (!$ds) : ?><tr><td colspan="7" class="empty">Không tìm thấy dịch vụ nào.</td></tr><?php endif; ?>
+                        <?php if (!$ds) : ?><tr><td colspan="<?= $la_tho_chup ? 6 : 7 ?>" class="empty">Không tìm thấy dịch vụ nào.</td></tr><?php endif; ?>
                         <?php foreach ($ds as $d) : 
                             $dang_ban = (int) $d['DV_DangBan'] === 1;
                             $so_mon_chua_khac_phuc = (int) $d['so_mon_chua_khac_phuc'];
@@ -324,7 +378,9 @@ nv_dau('Quản lý dịch vụ', 'dich-vu');
                                 <td><?= h($d['DV_Ten']) ?></td>
                                 <td><?= h(ten_loai_dich_vu($d['DV_Loai'])) ?></td>
                                 <td><?= h(gia_hien_thi($d['DV_GiaThue'], $d['DV_DonViTinh'])) ?></td>
-                                <td><?= (int) $d['DV_SoLuong'] ?></td>
+                                <?php if (!$la_tho_chup): ?>
+                                    <td><?= (int) $d['DV_SoLuong'] ?></td>
+                                <?php endif; ?>
                                 <td>
                                     <span class="badge <?= $dang_ban ? 'badge-xac-nhan' : 'badge-khoa' ?>">
                                         <?= h($trang_thai_chi_tiet) ?>

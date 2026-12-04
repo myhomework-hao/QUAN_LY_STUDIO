@@ -67,7 +67,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $loi === '' && $pending) {
                 $tong       = max(0, $sau_combo - $discount - $giam_may_anh);
 
                 // Kiểm tra lại còn chỗ tại thời điểm xác nhận (A2: lúc này mới tạo đơn)
+                $phong_da_chon = [];
                 foreach ($pending['cart_items'] as $vi_tri => $item) {
+                    $ma_phong_dong = (int) ($item['phong_chup_id'] ?? 0);
+                    if ($ma_phong_dong <= 0 && (string) ($item['loai'] ?? '') === 'phong_chup') {
+                        $ma_phong_dong = (int) $item['id'];
+                    }
+                    foreach ($phong_da_chon as $phong_cu) {
+                        if ((int) $phong_cu['id'] === $ma_phong_dong && $ma_phong_dong > 0
+                            && strtotime((string) $item['bat_dau']) < strtotime($phong_cu['ket_thuc'])
+                            && strtotime((string) $item['ket_thuc']) > strtotime($phong_cu['bat_dau'])) {
+                            throw new DomainException('Phòng chụp trong giỏ hàng bị trùng khung giờ.');
+                        }
+                    }
+                    if ($ma_phong_dong > 0) {
+                        $phong_da_chon[] = [
+                            'id' => $ma_phong_dong,
+                            'bat_dau' => (string) $item['bat_dau'],
+                            'ket_thuc' => (string) $item['ket_thuc'],
+                        ];
+                    }
+                    $kich_co_check = (string) ($item['kich_co'] ?? '');
+                    $ma_dich_vu_check = (int) $item['id'];
+                    if ($ma_dich_vu_check >= 93 && $ma_dich_vu_check <= 100) {
+                        $kich_co_check = '';
+                    } else {
+                        $stmt_size_check = $conn->prepare(
+                            "SELECT COUNT(*) FROM dichvu_kichco WHERE DV_Ma = ? AND DVK_DangHoatDong = 1"
+                        );
+                        $stmt_size_check->execute([$ma_dich_vu_check]);
+                        if ((int) $stmt_size_check->fetchColumn() === 0) {
+                            $kich_co_check = '';
+                        }
+                    }
                     kiem_tra_con_cho(
                         $conn,
                         (int) $item['id'],
@@ -75,7 +107,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $loi === '' && $pending) {
                         (string) $item['bat_dau'],
                         (string) $item['ket_thuc'],
                         (int) $item['qty'],
-                        (string) ($item['kich_co'] ?? '')
+                        $kich_co_check
+                    );
+                    kiem_tra_phong_chup(
+                        $conn,
+                        (int) ($item['phong_chup_id'] ?? 0),
+                        (string) ($item['phong_chup_ten'] ?? ''),
+                        (string) $item['bat_dau'],
+                        (string) $item['ket_thuc']
                     );
 
                     $bo_phan_chon = $item['bo_phan'] ?? [];
@@ -149,6 +188,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $loi === '' && $pending) {
                 }
 
                 $tien_coc_ghi_nhan = $la_dat_coc ? $so_tien_can_thu : 0.0;
+                $ds_phong_don = [];
+                foreach ($pending['cart_items'] as $item) {
+                    $ten_phong_don = trim((string) ($item['phong_chup_ten'] ?? ''));
+                    if ($ten_phong_don !== '') {
+                        $ds_phong_don[] = $ten_phong_don;
+                    }
+                }
+                $ds_phong_don = array_values(array_unique($ds_phong_don));
+                $ghi_chu_don = trim((string) ($pending['note'] ?? ''));
+                if ($ds_phong_don) {
+                    $ghi_chu_phong = 'Phòng chụp: ' . implode(' | ', $ds_phong_don);
+                    $ghi_chu_don = $ghi_chu_don !== ''
+                        ? $ghi_chu_don . "\n" . $ghi_chu_phong
+                        : $ghi_chu_phong;
+                }
 
                 $stmt = $conn->prepare(
                     "INSERT INTO dondatlich
@@ -165,7 +219,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $loi === '' && $pending) {
                     $tien_coc_ghi_nhan,
                     TRANG_THAI_CHO_DUYET,
                     date('Y-m-d H:i:s'),
-                    $pending['note'] ?? null,
+                    $ghi_chu_don !== '' ? $ghi_chu_don : null,
                     (string) ($pending['ten_nguoi_thue'] ?? ''),
                     (string) ($pending['sdt_nguoi_thue'] ?? ''),
                     (string) ($pending['cccd_nguoi_thue'] ?? ''),

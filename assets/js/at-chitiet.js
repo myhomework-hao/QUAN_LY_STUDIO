@@ -232,6 +232,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (oKichCo && oKichCo.value) {
                     thamSo.set('kich_co', oKichCo.value);
                 }
+                const oPhong = oSoLuong.form?.querySelector('input[name="phong_chup_id"]');
+                if (oPhong && oPhong.value) {
+                    thamSo.set('phong_chup_id', oPhong.value);
+                }
 
                 fetch(apiKho + '?' + thamSo.toString())
                     .then(function (res) {

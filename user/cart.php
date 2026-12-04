@@ -120,7 +120,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $toi_da = so_luong_toi_da($conn, $ma);
         $dv = null;
         if ($toi_da > 0) {
-            $stmt = $conn->prepare("SELECT DV_DonViTinh FROM dichvu WHERE DV_Ma = ?");
+            $stmt = $conn->prepare("SELECT DV_DonViTinh, DV_Loai FROM dichvu WHERE DV_Ma = ?");
             $stmt->execute([$ma]);
             $dv = $stmt->fetch(PDO::FETCH_ASSOC);
         }
@@ -142,6 +142,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $trang_phuc_id  = chuan_hoa_ds_trang_phuc(trim((string) ($_POST['trang_phuc_id'] ?? '')), true);
         $trang_phuc_anh = chuan_hoa_ds_trang_phuc(trim((string) ($_POST['trang_phuc'] ?? '')));
         $trang_phuc_ten = chuan_hoa_ds_trang_phuc(trim((string) ($_POST['trang_phuc_ten'] ?? '')));
+        $phong_chup_id = (int) ($_POST['phong_chup_id'] ?? 0);
+        $phong_chup_ten = trim((string) ($_POST['phong_chup_ten'] ?? ''));
+        if ($phong_chup_id <= 0) {
+            $phong_chup_id = (($dv['DV_Loai'] ?? '') === 'phong_chup')
+                ? $ma
+                : (($ma >= 37 && $ma <= 56) ? 13 : 11);
+        }
+        $stmt_phong = $conn->prepare(
+            "SELECT DV_Ten FROM dichvu
+             WHERE DV_Ma = ? AND DV_Loai = 'phong_chup' AND DV_DangBan = 1"
+        );
+        $stmt_phong->execute([$phong_chup_id]);
+        $ten_phong_db = (string) ($stmt_phong->fetchColumn() ?: '');
+        if ($ten_phong_db === '') {
+            $_SESSION['thong_bao_dat'] = 'Phòng chụp đã chọn không còn khả dụng. Vui lòng chọn phòng khác.';
+            $_SESSION['thong_bao_loai'] = 'error';
+            header('Location: cart.php');
+            exit;
+        }
+        $phong_chup_ten = $ten_phong_db;
+
+        // Dịch vụ trang phục phải chọn ít nhất một size trước khi lưu vào giỏ.
+        $ma_dich_vu = (int) $ma;
+        $co_size_database = co_cau_hinh_size_db($conn, $ma_dich_vu);
+        $la_goi_hanbok = $ma_dich_vu >= 93 && $ma_dich_vu <= 100;
+        $la_goi_trang_phuc = $ma_dich_vu >= 57 && $ma_dich_vu <= 92;
+        if (($co_size_database || $la_goi_hanbok || $la_goi_trang_phuc) && $kich_co === '') {
+            $_SESSION['thong_bao_dat'] = 'Vui lòng chọn ít nhất một size trước khi thêm dịch vụ vào giỏ hàng.';
+            header('Location: ' . ($_SERVER['HTTP_REFERER'] ?? 'services.php'));
+            exit;
+        }
 
         // Nếu form không truyền ngày nhận (VD: trang gói cưới service-detail-view.php), tự động lấy ngày mai
         $tu_dong_ngay = ($ngay_nhan === '');
@@ -182,11 +213,50 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (!$tu_dong_ngay && strtotime($tg['ket_thuc']) <= time()) {
             $_SESSION['thong_bao_dat'] = 'Thời gian thuê đã qua, vui lòng chọn lại.';
         } else {
+            foreach ($_SESSION['cart'] as $mon_hang_gio) {
+                if (!is_array($mon_hang_gio)) {
+                    continue;
+                }
+                $ma_phong_gio = (int) ($mon_hang_gio['phong_chup_id'] ?? 0);
+                if ($ma_phong_gio <= 0 && (int) ($mon_hang_gio['id'] ?? 0) === $phong_chup_id) {
+                    $ma_phong_gio = $phong_chup_id;
+                }
+                if ($ma_phong_gio !== $phong_chup_id) {
+                    continue;
+                }
+                $bat_gio = (string) ($mon_hang_gio['bat_dau'] ?? '');
+                $ket_gio = (string) ($mon_hang_gio['ket_thuc'] ?? '');
+                if ($bat_gio !== '' && $ket_gio !== ''
+                    && strtotime($tg['bat_dau']) < strtotime($ket_gio)
+                    && strtotime($tg['ket_thuc']) > strtotime($bat_gio)) {
+                    $_SESSION['thong_bao_dat'] = 'Phòng chụp ' . $phong_chup_ten . ' đã có trong giỏ hàng ở khung giờ trùng.';
+                    $_SESSION['thong_bao_loai'] = 'error';
+                    header('Location: cart.php');
+                    exit;
+                }
+            }
+
+            try {
+                kiem_tra_phong_chup(
+                    $conn,
+                    $phong_chup_id,
+                    $phong_chup_ten,
+                    $tg['bat_dau'],
+                    $tg['ket_thuc']
+                );
+            } catch (DomainException $e) {
+                $_SESSION['thong_bao_dat'] = $e->getMessage();
+                $_SESSION['thong_bao_loai'] = 'error';
+                header('Location: cart.php');
+                exit;
+            }
+
             // Tạo khóa riêng cho từng sản phẩm + size + trang phục + khung giờ.
             // Nhờ vậy đặt cùng dịch vụ ở hai khung giờ khác nhau sẽ không ghi đè nhau.
             $khoa_thoi_gian = substr(md5($tg['bat_dau'] . '|' . $tg['ket_thuc']), 0, 10);
             $khoa_tp = $trang_phuc_id !== '' ? '_tp' . md5($trang_phuc_id) : '';
-            $cart_key = $ma . ($kich_co !== '' ? '_' . $kich_co : '') . $khoa_tp . '_' . $khoa_thoi_gian;
+            $khoa_phong = '_p' . $phong_chup_id;
+            $cart_key = $ma . ($kich_co !== '' ? '_' . $kich_co : '') . $khoa_tp . $khoa_phong . '_' . $khoa_thoi_gian;
 
             $da_co = is_array($_SESSION['cart'][$cart_key] ?? null) ? (int) ($_SESSION['cart'][$cart_key]['qty'] ?? 0) : 0;
             
@@ -201,8 +271,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'trang_phuc_id'  => $trang_phuc_id !== '' ? $trang_phuc_id : null,
                 'trang_phuc_anh' => $trang_phuc_anh,
                 'trang_phuc_ten' => $trang_phuc_ten,
+                'phong_chup_id'  => $phong_chup_id,
+                'phong_chup_ten' => $phong_chup_ten,
             ];
             $_SESSION['thong_bao_dat'] = 'Đã thêm dịch vụ vào giỏ hàng.';
+            $_SESSION['thong_bao_loai'] = 'success';
         }
     } elseif ($hanh_dong === 'update' && $key_item !== '' && isset($_SESSION['cart'][$key_item])) {
         if ($so_luong <= 0) {
@@ -241,7 +314,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $thong_bao = $_SESSION['thong_bao_dat'] ?? '';
+$loai_thong_bao = $_SESSION['thong_bao_loai'] ?? '';
 unset($_SESSION['thong_bao_dat']);
+unset($_SESSION['thong_bao_loai']);
 
 $cart_items = lay_gio_hang($conn);
 $totals = tinh_tong_gio_hang($cart_items);
@@ -319,7 +394,7 @@ require_once '../includes/header.php';
 
 <section class="shop-area">
     <?php if ($thong_bao !== '') : ?>
-        <div class="notice" role="status"><span><?= htmlspecialchars($thong_bao) ?></span></div>
+        <div class="notice <?= $loai_thong_bao === 'error' ? 'notice-error' : ($loai_thong_bao === 'success' ? 'notice-success' : '') ?>" role="status"><span><?= htmlspecialchars($thong_bao) ?></span></div>
     <?php endif; ?>
 
     <div class="checkout-layout">
@@ -371,6 +446,11 @@ require_once '../includes/header.php';
                                 
                                 <?php if (!empty($item['kich_co'])) : ?>
                                     <p class="unit" style="font-weight: 600; color: #d9534f; margin-bottom: 2px;">Kích cỡ (Size): <?= htmlspecialchars($item['kich_co']) ?></p>
+                                <?php endif; ?>
+                                <?php if (!empty($item['phong_chup_ten'])) : ?>
+                                    <p class="unit" style="font-size:12px;color:#333;margin-bottom:2px;">
+                                        Phòng chụp: <strong><?= htmlspecialchars($item['phong_chup_ten']) ?></strong>
+                                    </p>
                                 <?php endif; ?>
 
                                 <p class="unit"><?= dinh_dang_tien($item['gia']) ?> / <?= htmlspecialchars(ten_don_vi_gio_hang((string) $item['don_vi'])) ?></p>

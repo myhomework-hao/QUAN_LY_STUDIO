@@ -10,6 +10,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $ma_dich_vu = (int) ($_POST['ma_dich_vu'] ?? 0);
     $hanh_dong = (string) ($_POST['hanh_dong'] ?? '');
 
+    if ($ma_dich_vu > 0 && $hanh_dong === 'gan_tho_chup') {
+        $dich_vu = lay_mot($conn, "SELECT DV_Ma FROM dichvu WHERE DV_Ma = ?", [$ma_dich_vu]);
+        $tho_gui = (int) ($_POST['tho_chup'] ?? 0);
+        if (!$dich_vu) {
+            dat_thong_bao('Không tìm thấy dịch vụ.', 'error');
+        } else {
+            try {
+                $conn->beginTransaction();
+                $conn->prepare("DELETE FROM phancong_tho_chup WHERE DV_Ma = ?")->execute([$ma_dich_vu]);
+                if ($tho_gui > 0) {
+                    $hop_le = (int) gia_tri(
+                        $conn,
+                        "SELECT COUNT(*) FROM nhanvien
+                         WHERE NV_Ma = ? AND NV_TrangThai = 1
+                           AND NV_ChucVu = 'Thợ chụp'",
+                        [$tho_gui]
+                    );
+                    if ($hop_le === 1) {
+                        $stmt = $conn->prepare(
+                            "INSERT INTO phancong_tho_chup (DV_Ma, NV_Ma, PTC_DangHoatDong)
+                             VALUES (?, ?, 1)"
+                        );
+                        $stmt->execute([$ma_dich_vu, $tho_gui]);
+                    }
+                }
+                $conn->commit();
+                dat_thong_bao('Đã cập nhật thợ chụp phụ trách dịch vụ.');
+            } catch (Throwable $e) {
+                if ($conn->inTransaction()) $conn->rollBack();
+                dat_thong_bao('Không thể cập nhật phân công thợ chụp.', 'error');
+            }
+        }
+        chuyen_huong('dich-vu.php?id=' . $ma_dich_vu);
+    }
+
     if ($ma_dich_vu > 0 && $hanh_dong === 'xoa') {
         $so_don = (int) gia_tri($conn, 'SELECT COUNT(*) FROM chitietdon WHERE DV_Ma = ?', [$ma_dich_vu]);
         $so_danh_gia = (int) gia_tri($conn, 'SELECT COUNT(*) FROM danhgia WHERE DV_Ma = ?', [$ma_dich_vu]);
@@ -78,6 +113,24 @@ if ($ma_xem > 0) {
         [$ma_xem]
     );
     $tong_dg = lay_mot($conn, "SELECT COUNT(*) AS so, AVG(DG_SoSao) AS tb FROM danhgia WHERE DV_Ma = ?", [$ma_xem]);
+    $ds_tho_chup = lay_nhieu(
+        $conn,
+        "SELECT nv.NV_Ma, nv.NV_MaNhanVien, nd.ND_Ten
+         FROM nhanvien nv JOIN nguoidung nd ON nd.ND_Ma = nv.ND_Ma
+         WHERE nv.NV_TrangThai = 1 AND nd.ND_TrangThai = 1
+           AND NV_ChucVu = 'Thợ chụp'
+         ORDER BY nd.ND_Ten"
+    );
+    $ds_phan_cong = lay_nhieu(
+        $conn,
+        "SELECT NV_Ma FROM phancong_tho_chup
+         WHERE DV_Ma = ? AND PTC_DangHoatDong = 1",
+        [$ma_xem]
+    );
+    $ma_tho_da_chon = array_map(
+        static fn (array $row): int => (int) $row['NV_Ma'],
+        $ds_phan_cong
+    );
 
     admin_dau('Chi tiết dịch vụ', 'dich-vu');
     ?>
@@ -93,6 +146,35 @@ if ($ma_xem > 0) {
             <dt>Mô tả chi tiết</dt><dd><?= nl2br(h($dv['DV_MoTaChiTiet'] ?: 'Chưa có')) ?></dd>
             <dt>Đánh giá</dt><dd><?= (int) $tong_dg['so'] > 0 ? h(number_format((float) $tong_dg['tb'], 1)) . '/5 (' . (int) $tong_dg['so'] . ' lượt)' : 'Chưa có đánh giá' ?></dd>
         </dl>
+    </section>
+
+    <section class="panel">
+        <div class="panel-head"><h2>Thợ chụp phụ trách</h2></div>
+        <?php if (!$ds_tho_chup): ?>
+            <p class="muted">Chưa có tài khoản nhân viên nào có chức vụ “Thợ chụp”. Tạo tài khoản trong mục Nhân viên với chức vụ chính xác này.</p>
+        <?php else: ?>
+            <form method="post" class="filter">
+                <?= csrf_input() ?>
+                <input type="hidden" name="ma_dich_vu" value="<?= $ma_xem ?>">
+                <input type="hidden" name="hanh_dong" value="gan_tho_chup">
+                <div class="field wide">
+                    <label>Chọn thợ chụp phụ trách</label>
+                    <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                        <input type="radio" name="tho_chup" value="0"
+                               <?= !$ma_tho_da_chon ? 'checked' : '' ?>>
+                        <span>Chưa gán thợ chụp</span>
+                    </label>
+                    <?php foreach ($ds_tho_chup as $tho): ?>
+                        <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                            <input type="radio" name="tho_chup" value="<?= (int) $tho['NV_Ma'] ?>"
+                                   <?= ((int) $tho['NV_Ma'] === (int) ($ma_tho_da_chon[0] ?? 0)) ? 'checked' : '' ?>>
+                            <span><?= h($tho['ND_Ten']) ?> (<?= h($tho['NV_MaNhanVien']) ?>)</span>
+                        </label>
+                    <?php endforeach; ?>
+                </div>
+                <button class="btn-solid" type="submit">Lưu phân công</button>
+            </form>
+        <?php endif; ?>
     </section>
 
     <section class="panel">

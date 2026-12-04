@@ -58,6 +58,20 @@ function ma_nhan_vien_hien_tai(PDO $conn): ?int
     return $ma === false ? null : (int) $ma;
 }
 
+function la_tho_chup_hien_tai(PDO $conn): bool
+{
+    if (vai_tro_hien_tai() !== 'nhanvien') {
+        return false;
+    }
+    $cau_lenh = $conn->prepare(
+        "SELECT NV_ChucVu FROM nhanvien
+         WHERE ND_Ma = ? AND NV_TrangThai = 1"
+    );
+    $cau_lenh->execute([ma_nguoi_dung_hien_tai()]);
+    $chuc_vu = trim((string) ($cau_lenh->fetchColumn() ?: ''));
+    return mb_strtolower($chuc_vu, 'UTF-8') === 'thợ chụp';
+}
+
 function chuan_hoa_vai_tro(string $vai_tro): string
 {
     return TEN_CU_VAI_TRO[$vai_tro] ?? $vai_tro;

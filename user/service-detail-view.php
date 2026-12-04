@@ -44,6 +44,13 @@ $is_goi_hanbok = ($id >= 93 && $id <= 100)
 
 $is_hanbok_group = $is_phuc || $is_goi_hanbok;
 
+// Nhóm Váy cưới & Concept gồm gói chụp và mẫu váy được giới thiệu ở phần dịch vụ.
+$is_vay_cuoi = ($id >= 37 && $id <= 56)
+    || str_contains($ten_lower, 'váy cưới')
+    || str_contains($ten_lower, 'vay cuoi')
+    || str_starts_with($anh_lower, 'cuoi')
+    || str_starts_with($anh_lower, 'vay');
+
 // Hiển thị bộ chọn size khi xem Áo dài hoặc nhóm Hanbok
 $has_size_selector = $is_ao_dai || $is_hanbok_group;
 
@@ -183,7 +190,40 @@ if (empty($ds_trang_phuc)) {
     }
 }
 
-// Danh sách Size Nữ (S - L) và Size Nam (S - XXL)
+$ds_phong_chup = [];
+try {
+    $stmt_phong = $conn->prepare(
+        "SELECT DV_Ma, DV_Ten, DV_GiaThue
+         FROM dichvu
+         WHERE DV_Loai = 'phong_chup' AND DV_DangBan = 1
+         ORDER BY DV_Ma"
+    );
+    $stmt_phong->execute();
+    $ds_phong_chup = $stmt_phong->fetchAll(PDO::FETCH_ASSOC);
+} catch (Exception $e) {
+    $ds_phong_chup = [];
+}
+
+// Chọn phòng mặc định theo concept; khách vẫn đổi sang phòng studio khác.
+if ($is_hanbok_group) {
+    $ma_phong_mac_dinh = 11;
+} elseif ($is_ao_dai) {
+    $ma_phong_mac_dinh = 11;
+} else {
+    $ma_phong_mac_dinh = 13;
+}
+$co_phong_mac_dinh = false;
+foreach ($ds_phong_chup as $phong) {
+    if ((int) $phong['DV_Ma'] === $ma_phong_mac_dinh) {
+        $co_phong_mac_dinh = true;
+        break;
+    }
+}
+if (!$co_phong_mac_dinh && $ds_phong_chup) {
+    $ma_phong_mac_dinh = (int) $ds_phong_chup[0]['DV_Ma'];
+}
+
+// Danh sách Size Nữ và Size Nam chỉ hỗ trợ S, M, L
 $ds_size_nu = [];
 $ds_size_nam = [];
 if ($has_size_selector) {
@@ -198,8 +238,10 @@ if ($has_size_selector) {
             $stmt_sz = $conn->prepare("
                 SELECT DVK_Ten, DVK_SoLuong
                 FROM dichvu_kichco
-                WHERE DV_Ma = ? AND DVK_DangHoatDong = 1
-                ORDER BY FIELD(DVK_Ten, 'S', 'M', 'L', 'XL', 'XXL'), DVK_Ma ASC
+                WHERE DV_Ma = ?
+                  AND DVK_Ten IN ('S', 'M', 'L')
+                  AND DVK_DangHoatDong = 1
+                ORDER BY FIELD(DVK_Ten, 'S', 'M', 'L'), DVK_Ma ASC
             ");
             $stmt_sz->execute([$goi['DV_Ma']]);
             $ds_size_nu = $stmt_sz->fetchAll(PDO::FETCH_ASSOC);
@@ -220,9 +262,27 @@ if ($has_size_selector) {
         ['DVK_Ten' => 'S',   'DVK_SoLuong' => 10],
         ['DVK_Ten' => 'M',   'DVK_SoLuong' => 10],
         ['DVK_Ten' => 'L',   'DVK_SoLuong' => 10],
-        ['DVK_Ten' => 'XL',  'DVK_SoLuong' => 10],
-        ['DVK_Ten' => 'XXL', 'DVK_SoLuong' => 10],
     ];
+}
+
+$ds_danh_gia = [];
+$diem_trung_binh = 0;
+try {
+    $stmt_danh_gia = $conn->prepare(
+        "SELECT dg.DG_SoSao AS so_sao, dg.DG_NoiDung AS binh_luan, dg.DG_NgayTao AS ngay_tao, nd.ND_Ten AS ten
+         FROM danhgia dg
+         JOIN nguoidung nd ON nd.ND_Ma = dg.ND_Ma
+         WHERE dg.DV_Ma = ?
+         ORDER BY dg.DG_Ma DESC"
+    );
+    $stmt_danh_gia->execute([(int) $goi['DV_Ma']]);
+    $ds_danh_gia = $stmt_danh_gia->fetchAll(PDO::FETCH_ASSOC);
+} catch (Exception $e) {
+    $ds_danh_gia = [];
+}
+
+if ($ds_danh_gia) {
+    $diem_trung_binh = array_sum(array_column($ds_danh_gia, 'so_sao')) / count($ds_danh_gia);
 }
 
 $tieu_de_trang = $goi['DV_Ten'] . ' - VIBE Studio';
@@ -278,10 +338,8 @@ require_once __DIR__ . '/../includes/header.php';
                 <span class="old-price" style="font-size: 16px; color: #999; text-decoration: line-through;"><?= number_format($gia_cu, 0, ',', '.') ?>đ</span>
             </div>
 
-            <p class="detail-description" style="color: #666; font-size: 14px; line-height: 1.6; margin-bottom: 20px;"><?= h($goi['DV_MoTa']) ?></p>
-
             <?php if ($has_size_selector): ?>
-            <!-- BỘ CHỌN SIZE NỮ (S - L) & SIZE NAM (S - XXL) -->
+            <!-- BỘ CHỌN SIZE NỮ VÀ SIZE NAM (S - L) -->
             <div class="ao-dai-size-box" style="margin-bottom: 20px; display: flex; flex-direction: column; gap: 14px;">
                 <div>
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
@@ -335,20 +393,22 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
             <?php endif; ?>
 
-            <div class="detail-information" style="border-top: 1px solid #eee; border-bottom: 1px solid #eee; padding: 15px 0; margin-bottom: 25px;">
-                <div class="information-item" style="display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 8px;">
-                    <span style="color: #666;">Hình thức</span>
-                    <strong style="color: #111;"><?= $has_size_selector ? 'Thuê trang phục / Gói chụp' : 'Thuê trọn gói' ?></strong>
-                </div>
-                <div class="information-item" style="display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 8px;">
-                    <span style="color: #666;">Địa điểm</span>
-                    <strong style="color: #111;">TP.Cần Thơ</strong>
-                </div>
-                <div class="information-item" style="display: flex; justify-content: space-between; font-size: 13px;">
-                    <span style="color: #666;">Cam kết</span>
-                    <strong style="color: #111;">Ekip chuyên nghiệp, hỗ trợ tận tâm</strong>
-                </div>
+            <?php if ($ds_phong_chup): ?>
+            <div class="studio-room-box" style="margin-bottom: 20px;">
+                <label for="studio-room-select" style="display:block;font-weight:600;margin-bottom:8px;font-size:13px;color:#111;">Chọn phòng chụp</label>
+                <select id="studio-room-select" class="form-control"
+                        style="width:100%;padding:12px;border-radius:8px;border:1px solid #dcdcdc;background:#fff;">
+                    <?php foreach ($ds_phong_chup as $phong): ?>
+                        <option value="<?= (int) $phong['DV_Ma'] ?>"
+                                data-ten="<?= h($phong['DV_Ten']) ?>"
+                                <?= (int) $phong['DV_Ma'] === $ma_phong_mac_dinh ? 'selected' : '' ?>>
+                            <?= h($phong['DV_Ten']) ?><?= (int) $phong['DV_Ma'] === $ma_phong_mac_dinh ? ' — Mặc định theo concept' : '' ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+                <p style="margin:8px 0 0;font-size:12px;color:#777;">Phòng chụp đi kèm gói; không cộng thêm tiền phòng.</p>
             </div>
+            <?php endif; ?>
 
             <form action="cart.php" method="POST" id="bookingForm">
                 <?= csrf_input() ?>
@@ -360,6 +420,8 @@ require_once __DIR__ . '/../includes/header.php';
                 <input type="hidden" id="selectedSizeNuInput" name="kich_co_nu" value="">
                 <input type="hidden" id="selectedSizeNamInput" name="kich_co_nam" value="">
                 <input type="hidden" id="selectedSizeInput" name="kich_co" value="">
+                <input type="hidden" id="selectedRoomId" name="phong_chup_id" value="<?= (int) $ma_phong_mac_dinh ?>">
+                <input type="hidden" id="selectedRoomName" name="phong_chup_ten" value="">
 
                 <div class="chon-thoi-gian" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
                     <div>
@@ -393,7 +455,7 @@ require_once __DIR__ . '/../includes/header.php';
     </section>
 
     <!-- PHẦN RIÊNG BÊN DƯỚI: chọn mẫu trang phục -->
-    <section class="outfit-selection-section" style="margin-top: 40px; background: #fff; padding: 28px; border-radius: 12px; border: 1px solid #eaeaea; box-shadow: 0 4px 20px rgba(0,0,0,0.03);">
+    <section class="outfit-selection-section" style="margin-top: 40px; margin-bottom: 30px; background: #fff; padding: 28px; border-radius: 12px; border: 1px solid #eaeaea; box-shadow: 0 4px 20px rgba(0,0,0,0.03);">
         <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 20px;">
             <div>
                 <h2 style="font-size: 20px; font-family: 'Playfair Display', serif; color: #111; margin: 0;">
@@ -439,10 +501,121 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
     </section>
 
+    <section class="detail-description-section">
+        <p class="small-title">INFORMATION</p>
+        <h2>Thông tin <i>dịch vụ</i></h2>
+        <div class="detail-description-content">
+            <?php if ($is_vay_cuoi): ?>
+                <div class="service-info-grid">
+                    <div>
+                        <h3 style="font-size: 15px; margin: 0 0 8px; color: #111;">Đội ngũ thực hiện</h3>
+                        <p style="margin: 0;">Ekip studio thực hiện buổi chụp gồm nhiếp ảnh gia, trợ lý và nhân sự hỗ trợ concept theo gói đã chọn.</p>
+                    </div>
+                    <div>
+                        <h3 style="font-size: 15px; margin: 0 0 8px; color: #111;">Trang phục theo gói</h3>
+                        <p style="margin: 0;">Tư vấn và hỗ trợ chọn trang phục phù hợp concept, gồm váy cưới và mẫu trang phục đi kèm trong gói dịch vụ.</p>
+                    </div>
+                    <div>
+                        <h3 style="font-size: 15px; margin: 0 0 8px; color: #111;">Đạo cụ và bối cảnh</h3>
+                        <p style="margin: 0;">Dùng đạo cụ, phông nền và bố cục bối cảnh phù hợp từng concept để tạo tone màu và không gian hình ảnh đồng nhất.</p>
+                    </div>
+                    <div>
+                        <h3 style="font-size: 15px; margin: 0 0 8px; color: #111;">Hậu kỳ và bàn giao</h3>
+                        <p style="margin: 0;">Chỉnh sửa màu sắc, ánh sáng, da và chi tiết theo phong cách concept; hình hoàn chỉnh được bàn giao qua đúng kênh đã thống nhất.</p>
+                    </div>
+                    <div style="grid-column: 1 / -1;">
+                        <h3 style="font-size: 15px; margin: 0 0 8px; color: #111;">Cam kết</h3>
+                        <p style="margin: 0;">Thực hiện đúng gói đã xác nhận, hỗ trợ khách trong suốt buổi chụp và trao đổi rõ thời gian hậu kỳ, số lượng ảnh cùng trạng thái bàn giao trước khi đặt.</p>
+                    </div>
+                </div>
+            <?php elseif ($is_ao_dai): ?>
+                <div class="service-info-grid">
+                    <div>
+                        <h3 style="font-size: 15px; margin: 0 0 8px; color: #111;">Đội ngũ thực hiện</h3>
+                        <p style="margin: 0;">Nhiếp ảnh gia và trợ lý hỗ trợ tạo dáng, chọn góc máy và phối ánh sáng theo từng concept áo dài.</p>
+                    </div>
+                    <div>
+                        <h3 style="font-size: 15px; margin: 0 0 8px; color: #111;">Trang phục theo gói</h3>
+                        <p style="margin: 0;">Hỗ trợ chọn mẫu áo dài và size phù hợp trong bộ sưu tập, tư vấn phối phụ kiện đồng bộ concept.</p>
+                    </div>
+                    <div>
+                        <h3 style="font-size: 15px; margin: 0 0 8px; color: #111;">Đạo cụ và bối cảnh</h3>
+                        <p style="margin: 0;">Sử dụng phông nền, quạt, nón lá, hoa hoặc đạo cụ đặc trưng để làm nổi bật nét truyền thống và hiện đại.</p>
+                    </div>
+                    <div>
+                        <h3 style="font-size: 15px; margin: 0 0 8px; color: #111;">Hậu kỳ và bàn giao</h3>
+                        <p style="margin: 0;">Chỉnh sửa màu da, ánh sáng và tone ảnh, sau đó bàn giao số lượng ảnh đã thống nhất trong gói dịch vụ.</p>
+                    </div>
+                    <div class="service-info-full">
+                        <h3 style="font-size: 15px; margin: 0 0 8px; color: #111;">Cam kết</h3>
+                        <p style="margin: 0;">Thực hiện đúng mẫu, size và thời gian đã chọn; hỗ trợ khách trong suốt buổi chụp và trao đổi rõ quy trình bàn giao.</p>
+                    </div>
+                </div>
+            <?php elseif ($is_hanbok_group): ?>
+                <div class="service-info-grid">
+                    <div>
+                        <h3 style="font-size: 15px; margin: 0 0 8px; color: #111;">Đội ngũ thực hiện</h3>
+                        <p style="margin: 0;">Ekip nhiếp ảnh và trợ lý hỗ trợ tạo dáng, hướng ánh mắt và phối cảnh theo phong cách Hanbok Hàn Quốc.</p>
+                    </div>
+                    <div>
+                        <h3 style="font-size: 15px; margin: 0 0 8px; color: #111;">Trang phục theo gói</h3>
+                        <p style="margin: 0;">Hỗ trợ chọn Hanbok, size nữ/nam hoặc cả hai và phụ kiện phù hợp với concept đã đặt.</p>
+                    </div>
+                    <div>
+                        <h3 style="font-size: 15px; margin: 0 0 8px; color: #111;">Đạo cụ và bối cảnh</h3>
+                        <p style="margin: 0;">Dùng bối cảnh, hoa, quạt, mái tóc và đạo cụ tạo không gian Hàn Quốc mềm mại, sang trọng.</p>
+                    </div>
+                    <div>
+                        <h3 style="font-size: 15px; margin: 0 0 8px; color: #111;">Hậu kỳ và bàn giao</h3>
+                        <p style="margin: 0;">Chỉnh tone màu, da và bố cục hình ảnh theo concept Hanbok, rồi bàn giao ảnh hoàn chỉnh qua kênh thống nhất.</p>
+                    </div>
+                    <div class="service-info-full">
+                        <h3 style="font-size: 15px; margin: 0 0 8px; color: #111;">Cam kết</h3>
+                        <p style="margin: 0;">Thực hiện đúng mẫu và size đã chọn, đồng nhất concept, hỗ trợ khách suốt buổi chụp và công khai quy trình bàn giao.</p>
+                    </div>
+                </div>
+            <?php else: ?>
+                <p><?= nl2br(h($goi['DV_MoTaChiTiet'] ?: $goi['DV_MoTa'])) ?></p>
+            <?php endif; ?>
+        </div>
+    </section>
+
+    <section class="danh-gia-khung">
+        <p class="small-title">REVIEWS</p>
+        <h2>Đánh giá <i>của khách</i></h2>
+
+        <?php if (empty($ds_danh_gia)): ?>
+            <p class="danh-gia-trong">Chưa có đánh giá nào cho dịch vụ này.</p>
+        <?php else: ?>
+            <p class="danh-gia-tong">
+                <strong><?= number_format($diem_trung_binh, 1) ?></strong> / 5
+                (<?= count($ds_danh_gia) ?> đánh giá)
+            </p>
+
+            <?php foreach ($ds_danh_gia as $dg): ?>
+                <div class="danh-gia-muc">
+                    <p class="danh-gia-sao">
+                        <?= str_repeat('★', (int) $dg['so_sao']) . str_repeat('☆', 5 - (int) $dg['so_sao']) ?>
+                    </p>
+                    <?php if (!empty($dg['binh_luan'])): ?>
+                        <p class="danh-gia-noi-dung"><?= h($dg['binh_luan']) ?></p>
+                    <?php endif; ?>
+                    <p class="danh-gia-ten">
+                        <?= h($dg['ten']) ?> · <?= h(date('d/m/Y', strtotime($dg['ngay_tao']))) ?>
+                    </p>
+                </div>
+            <?php endforeach; ?>
+        <?php endif; ?>
+    </section>
+
 </main>
 
 <script>
 document.addEventListener('DOMContentLoaded', () => {
+    const bookingForm = document.getElementById('bookingForm');
+    const studioRoomSelect = document.getElementById('studio-room-select');
+    const selectedRoomId = document.getElementById('selectedRoomId');
+    const selectedRoomName = document.getElementById('selectedRoomName');
     const sizeNuInput = document.getElementById('selectedSizeNuInput');
     const sizeNamInput = document.getElementById('selectedSizeNamInput');
     const sizeCombinedInput = document.getElementById('selectedSizeInput');
@@ -457,6 +630,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const MAX_OUTFITS = <?= (int)$max_outfits ?>;
     let selectedOutfits = [];
+
+    function syncStudioRoom() {
+        if (!studioRoomSelect || !selectedRoomId || !selectedRoomName) return;
+        const luaChon = studioRoomSelect.options[studioRoomSelect.selectedIndex];
+        selectedRoomId.value = studioRoomSelect.value;
+        selectedRoomName.value = luaChon ? (luaChon.dataset.ten || luaChon.textContent) : '';
+    }
+
+    if (studioRoomSelect) {
+        studioRoomSelect.addEventListener('change', syncStudioRoom);
+        syncStudioRoom();
+    }
 
     function syncCombinedSize() {
         const parts = [];
@@ -552,6 +737,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
     bindSizeGroup('#aoDaiSizeNuGroup .size-nu-btn:not([disabled])', sizeNuInput, sizeNuLabel, 'Size');
     bindSizeGroup('#aoDaiSizeNamGroup .size-nam-btn:not([disabled])', sizeNamInput, sizeNamLabel, 'Size');
+
+    if (bookingForm && <?= $has_size_selector ? 'true' : 'false' ?>) {
+        bookingForm.addEventListener('submit', function (event) {
+            syncCombinedSize();
+            if (!sizeCombinedInput || sizeCombinedInput.value === '') {
+                event.preventDefault();
+                alert('Vui lòng chọn ít nhất một size trước khi đặt thuê.');
+            }
+        });
+    }
 });
 </script>
 

@@ -2,9 +2,12 @@
 require_once __DIR__ . '/khung_admin.php';
 
 $loi = [];
-$du_lieu = ['ten' => '', 'email' => '', 'sdt' => '', 'ma_nv' => '', 'chuc_vu' => '', 'ngay_vao' => date('Y-m-d'), 'mat_khau' => ''];
+$du_lieu = ['ten' => '', 'email' => '', 'sdt' => '', 'ma_nv' => '', 'chuc_vu' => 'Nhân viên', 'ngay_vao' => date('Y-m-d'), 'mat_khau' => ''];
 $che_do = isset($_GET['them']) ? 'them' : (isset($_GET['sua']) ? 'sua' : 'ds');
 $ma_sua = (int) ($_GET['sua'] ?? $_POST['ma_sua'] ?? 0);
+if ($che_do === 'them') {
+    $du_lieu['ma_nv'] = ma_nhan_vien_tiep_theo($conn, 'Nhân viên');
+}
 
 function lay_nhan_vien(PDO $conn, int $nv_ma)
 {
@@ -14,6 +17,31 @@ function lay_nhan_vien(PDO $conn, int $nv_ma)
          FROM nhanvien nv JOIN nguoidung nd ON nd.ND_Ma = nv.ND_Ma WHERE nv.NV_Ma = ?",
         [$nv_ma]
     );
+}
+
+function ma_nhan_vien_tiep_theo(PDO $conn, string $chuc_vu): string
+{
+    $tien_to = $chuc_vu === 'Thợ chụp' ? 'TC' : 'NV';
+    $stmt = $conn->prepare(
+        "SELECT NV_MaNhanVien FROM nhanvien
+         WHERE NV_MaNhanVien LIKE ?"
+    );
+    $stmt->execute([$tien_to . '%']);
+    $so_lon_nhat = 0;
+    foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $ma_hien_co) {
+        if (preg_match('/^' . preg_quote($tien_to, '/') . '(\d+)$/iu', (string) $ma_hien_co, $khop)) {
+            $so_lon_nhat = max($so_lon_nhat, (int) $khop[1]);
+        }
+    }
+    return $tien_to . str_pad((string) ($so_lon_nhat + 1), 3, '0', STR_PAD_LEFT);
+}
+
+function chuan_hoa_chuc_vu_nv(string $chuc_vu): string
+{
+    $chuc_vu = mb_strtolower(trim($chuc_vu), 'UTF-8');
+    return str_contains($chuc_vu, 'chụp') || str_contains($chuc_vu, 'chup')
+        ? 'Thợ chụp'
+        : 'Nhân viên';
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -51,6 +79,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         chuyen_huong('nhan-vien.php');
     }
 
+    if ($hanh_dong === 'xoa') {
+        $nv = lay_nhan_vien($conn, (int) ($_POST['ma'] ?? 0));
+        if (!$nv) {
+            dat_thong_bao('Không tìm thấy nhân viên.', 'error');
+        } else {
+            $ma_nv = (int) $nv['NV_Ma'];
+            $so_ban_ghi_liên_quan = 0;
+            $so_ban_ghi_liên_quan += (int) gia_tri($conn, "SELECT COUNT(*) FROM dondatlich WHERE NV_Ma = ? OR NV_MaHoanThanh = ? OR NV_MaHoanTien = ?", [$ma_nv, $ma_nv, $ma_nv]);
+            $so_ban_ghi_liên_quan += (int) gia_tri($conn, "SELECT COUNT(*) FROM baocao_huhong WHERE NV_Ma = ?", [$ma_nv]);
+            $so_ban_ghi_liên_quan += (int) gia_tri($conn, "SELECT COUNT(*) FROM chat_hoi_thoai WHERE NV_Ma = ?", [$ma_nv]);
+            $so_ban_ghi_liên_quan += (int) gia_tri($conn, "SELECT COUNT(*) FROM chat_tin_nhan WHERE NV_Ma = ?", [$ma_nv]);
+            $so_ban_ghi_liên_quan += (int) gia_tri($conn, "SELECT COUNT(*) FROM phancong_tho_chup WHERE NV_Ma = ?", [$ma_nv]);
+
+            if ($so_ban_ghi_liên_quan > 0) {
+                dat_thong_bao('Không thể xóa nhân viên đã có dữ liệu liên quan. Hãy dùng nút Khóa tài khoản để giữ lịch sử.', 'error');
+            } else {
+                $conn->beginTransaction();
+                try {
+                    $conn->prepare("DELETE FROM nhanvien WHERE NV_Ma = ?")
+                        ->execute([$ma_nv]);
+                    $conn->prepare("DELETE FROM nguoidung WHERE ND_Ma = ?")
+                        ->execute([(int) $nv['ND_Ma']]);
+                    $conn->commit();
+                    dat_thong_bao('Đã xóa nhân viên.');
+                } catch (Throwable $e) {
+                    if ($conn->inTransaction()) {
+                        $conn->rollBack();
+                    }
+                    dat_thong_bao('Không thể xóa nhân viên. Tài khoản có thể còn dữ liệu liên quan.', 'error');
+                }
+            }
+        }
+        chuyen_huong('nhan-vien.php');
+    }
+
     if ($hanh_dong === 'doi_mat_khau') {
         $nv = lay_nhan_vien($conn, (int) ($_POST['ma'] ?? 0));
         $mat_khau = (string) ($_POST['mat_khau_moi'] ?? '');
@@ -77,6 +140,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'ngay_vao' => trim((string) ($_POST['ngay_vao'] ?? '')),
             'mat_khau' => (string) ($_POST['mat_khau'] ?? ''),
         ];
+        if ($ma_sua === 0) {
+            $du_lieu['ma_nv'] = ma_nhan_vien_tiep_theo($conn, $du_lieu['chuc_vu']);
+        } else {
+            $chuc_vu_cu = chuan_hoa_chuc_vu_nv((string) $nv_cu['NV_ChucVu']);
+            if ($chuc_vu_cu !== $du_lieu['chuc_vu']) {
+                $du_lieu['ma_nv'] = ma_nhan_vien_tiep_theo($conn, $du_lieu['chuc_vu']);
+            } else {
+                $du_lieu['ma_nv'] = (string) $nv_cu['NV_MaNhanVien'];
+            }
+        }
         $nv_cu = $ma_sua > 0 ? lay_nhan_vien($conn, $ma_sua) : null;
         if ($ma_sua > 0 && !$nv_cu) {
             dat_thong_bao('Không tìm thấy nhân viên.', 'error');
@@ -99,6 +172,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         $ngay = DateTime::createFromFormat('Y-m-d', $du_lieu['ngay_vao']);
         if ($du_lieu['ngay_vao'] !== '' && (!$ngay || $ngay->format('Y-m-d') !== $du_lieu['ngay_vao'])) $loi['ngay_vao'] = 'Ngày vào làm không hợp lệ.';
+        if (!in_array($du_lieu['chuc_vu'], ['Nhân viên', 'Thợ chụp'], true)) {
+            $loi['chuc_vu'] = 'Vui lòng chọn Nhân viên hoặc Thợ chụp.';
+        }
         if ($ma_sua === 0 && strlen($du_lieu['mat_khau']) < 6) $loi['mat_khau'] = 'Mật khẩu phải có ít nhất 6 ký tự.';
 
         if (!$loi) {
@@ -136,9 +212,15 @@ if ($che_do === 'sua' && $_SERVER['REQUEST_METHOD'] !== 'POST') {
         dat_thong_bao('Không tìm thấy nhân viên.', 'error');
         chuyen_huong('nhan-vien.php');
     }
+    $chuc_vu_hien_tai = trim((string) $nv['NV_ChucVu']);
+    $chuc_vu_hien_tai_chuan = mb_strtolower($chuc_vu_hien_tai, 'UTF-8');
+    $chuc_vu_chuan = str_contains($chuc_vu_hien_tai_chuan, 'chụp')
+        || str_contains($chuc_vu_hien_tai_chuan, 'chup')
+        ? 'Thợ chụp'
+        : 'Nhân viên';
     $du_lieu = [
         'ten' => $nv['ND_Ten'], 'email' => $nv['ND_Email'], 'sdt' => (string) $nv['ND_SDT'],
-        'ma_nv' => $nv['NV_MaNhanVien'], 'chuc_vu' => (string) $nv['NV_ChucVu'],
+        'ma_nv' => $nv['NV_MaNhanVien'], 'chuc_vu' => $chuc_vu_chuan,
         'ngay_vao' => (string) $nv['NV_NgayVaoLam'], 'mat_khau' => '',
     ];
 }
@@ -161,7 +243,26 @@ if ($che_do !== 'ds') {
             <input type="hidden" name="hanh_dong" value="luu">
             <input type="hidden" name="ma_sua" value="<?= $ma_sua ?>">
             <div class="form-grid">
-                <?php $o('ten', 'Họ tên', 'text', true); $o('email', 'Email', 'email', true); $o('sdt', 'Số điện thoại'); $o('ma_nv', 'Mã nhân viên', 'text', true); $o('chuc_vu', 'Chức vụ'); $o('ngay_vao', 'Ngày vào làm', 'date'); ?>
+                <?php $o('ten', 'Họ tên', 'text', true); $o('email', 'Email', 'email', true); $o('sdt', 'Số điện thoại'); ?>
+                <div class="field">
+                    <label for="ma_nv">Mã nhân viên</label>
+                    <input id="ma_nv" name="ma_nv" type="text"
+                           value="<?= h($du_lieu['ma_nv']) ?>"
+                           readonly required>
+                    <?php if (isset($loi['ma_nv'])): ?><span class="field-error"><?= h($loi['ma_nv']) ?></span><?php endif; ?>
+                </div>
+                <div class="field">
+                    <label for="chuc_vu">Chức vụ</label>
+                    <select id="chuc_vu" name="chuc_vu" required
+                            data-ma-nhan-vien="<?= h(ma_nhan_vien_tiep_theo($conn, 'Nhân viên')) ?>"
+                            data-ma-tho-chup="<?= h(ma_nhan_vien_tiep_theo($conn, 'Thợ chụp')) ?>">
+                        <option value="">-- Chọn chức vụ --</option>
+                        <option value="Nhân viên" <?= ($du_lieu['chuc_vu'] === 'Nhân viên') ? 'selected' : '' ?>>Nhân viên</option>
+                        <option value="Thợ chụp" <?= ($du_lieu['chuc_vu'] === 'Thợ chụp') ? 'selected' : '' ?>>Thợ chụp</option>
+                    </select>
+                    <?php if (isset($loi['chuc_vu'])): ?><span class="field-error"><?= h($loi['chuc_vu']) ?></span><?php endif; ?>
+                </div>
+                <?php $o('ngay_vao', 'Ngày vào làm', 'date'); ?>
                 <?php if ($che_do === 'them') $o('mat_khau', 'Mật khẩu (tối thiểu 6 ký tự)', 'password', true); ?>
             </div>
             <div class="form-actions">
@@ -169,6 +270,37 @@ if ($che_do !== 'ds') {
                 <a class="btn-line" href="nhan-vien.php">Hủy</a>
             </div>
         </form>
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                var chucVu = document.getElementById('chuc_vu');
+                var maNhanVien = document.getElementById('ma_nv');
+                if (!chucVu || !maNhanVien) return;
+
+                <?php if ($ma_sua === 0): ?>
+                function capNhatMaNhanVien() {
+                    maNhanVien.value = chucVu.value === 'Thợ chụp'
+                        ? chucVu.dataset.maThoChup
+                        : chucVu.dataset.maNhanVien;
+                }
+                <?php else: ?>
+                var maNhanVienCu = <?= json_encode((string) $du_lieu['ma_nv'], JSON_HEX_TAG | JSON_HEX_AMP) ?>;
+                function capNhatMaNhanVien() {
+                    if (chucVu.value === 'Thợ chụp') {
+                        maNhanVien.value = maNhanVienCu.indexOf('TC') === 0
+                            ? maNhanVienCu
+                            : chucVu.dataset.maThoChup;
+                    } else {
+                        maNhanVien.value = maNhanVienCu.indexOf('NV') === 0
+                            ? maNhanVienCu
+                            : chucVu.dataset.maNhanVien;
+                    }
+                }
+                <?php endif; ?>
+
+                chucVu.addEventListener('change', capNhatMaNhanVien);
+                capNhatMaNhanVien();
+            });
+        </script>
     </section>
     <?php
     admin_cuoi();
@@ -255,6 +387,12 @@ admin_dau('Nhân viên', 'nhan-vien');
                                         <input type="hidden" name="hanh_dong" value="<?= $dang_lam ? 'khoa' : 'mo' ?>">
                                         <input type="hidden" name="ma" value="<?= (int) $n['NV_Ma'] ?>">
                                         <button type="submit"><?= $dang_lam ? 'Khóa' : 'Mở khóa' ?></button>
+                                    </form>
+                                    <form method="post" onsubmit="return confirm('Xóa nhân viên này? Nhân viên đã có dữ liệu liên quan sẽ không thể xóa.')">
+                                        <?= csrf_input() ?>
+                                        <input type="hidden" name="hanh_dong" value="xoa">
+                                        <input type="hidden" name="ma" value="<?= (int) $n['NV_Ma'] ?>">
+                                        <button type="submit" style="color:#c00;">Xóa</button>
                                     </form>
                                 </td>
                             </tr>

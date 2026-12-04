@@ -3,6 +3,10 @@ require_once __DIR__ . '/khung_nv.php';
 require_once __DIR__ . '/../includes/cart_helper.php'; // dùng kiem_tra_con_cho() khi duyệt đơn
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if ($la_tho_chup) {
+        dat_thong_bao('Tài khoản thợ chụp chỉ được xem đơn đảm nhận.', 'error');
+        chuyen_huong('vendor-orders.php');
+    }
     $dich = ve_trang_truoc('vendor-orders.php');
     if (!csrf_hop_le()) {
         dat_thong_bao('Phiên làm việc không hợp lệ, vui lòng thử lại.', 'error');
@@ -34,10 +38,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
 
             foreach ($cac_ctd as $ct) {
+                $ma_dich_vu_duyet = (int) $ct['DV_Ma'];
+                // Gói Hanbok 93-100: size chỉ là thông tin chọn Nữ/Nam,
+                // tồn kho gói theo DV_SoLuong, không tra dichvu_kichco.
+                $kich_co_duyet = ($ma_dich_vu_duyet >= 93 && $ma_dich_vu_duyet <= 100)
+                    ? ''
+                    : (string) $ct['CTD_KichCo'];
                 kiem_tra_con_cho(
-                    $conn, (int) $ct['DV_Ma'], (string) $ct['ten'],
+                    $conn, $ma_dich_vu_duyet, (string) $ct['ten'],
                     (string) $ct['CTD_BatDau'], (string) $ct['CTD_KetThuc'],
-                    (int) $ct['CTD_SoLuong'], (string) $ct['CTD_KichCo'],
+                    (int) $ct['CTD_SoLuong'], $kich_co_duyet,
                     $ma_don
                 );
             }
@@ -169,6 +179,15 @@ if ($tu_khoa !== '') {
     array_push($tham_so, $like, $like);
     if ($so !== '') $tham_so[] = (int) $so;
 }
+if ($la_tho_chup) {
+    $dieu_kien[] = "EXISTS (
+        SELECT 1 FROM chitietdon ct
+        JOIN phancong_tho_chup pt ON pt.DV_Ma = ct.DV_Ma
+        WHERE ct.DDL_Ma = d.DDL_Ma
+          AND pt.NV_Ma = ? AND pt.PTC_DangHoatDong = 1
+    )";
+    $tham_so[] = $ma_nhan_vien;
+}
 $where = implode(' AND ', $dieu_kien);
 
 $tong = (int) gia_tri($conn, "SELECT COUNT(*) FROM dondatlich d JOIN nguoidung nd ON nd.ND_Ma = d.ND_Ma WHERE $where", $tham_so);
@@ -179,7 +198,7 @@ $gioi_han = SO_DONG_MOI_TRANG;
 
 $ds = lay_nhieu(
     $conn,
-    "SELECT d.DDL_Ma, d.DDL_TrangThai, d.DDL_TongTien, d.DDL_NgayTao, d.DDL_LyDoTuChoi, nd.ND_Ten, d.DDL_TenNguoiThue, d.DDL_SDTNguoiThue, d.DDL_CCCD,
+    "SELECT d.DDL_Ma, d.DDL_TrangThai, d.DDL_TongTien, d.DDL_NgayTao, d.DDL_LyDoTuChoi, d.DDL_GhiChu, nd.ND_Ten, d.DDL_TenNguoiThue, d.DDL_SDTNguoiThue, d.DDL_CCCD,
             d.DDL_TrangThaiHoanTien, d.DDL_SoTienHoan,
             (SELECT MIN(c.CTD_BatDau) FROM chitietdon c WHERE c.DDL_Ma = d.DDL_Ma) AS bat_dau,
             (SELECT dv.DV_Ten FROM chitietdon c JOIN dichvu dv ON dv.DV_Ma = c.DV_Ma WHERE c.DDL_Ma = d.DDL_Ma ORDER BY c.CTD_Ma LIMIT 1) AS ten_dau,
@@ -210,14 +229,22 @@ nv_dau('Đơn thuê', 'don');
 
             <div class="table-wrap">
                 <table>
-                    <thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Dịch vụ</th><th>Bắt đầu thuê</th><th>Tổng tiền</th><th>Trạng thái</th><th><span class="sr-only">Thao tác</span></th></tr></thead>
+                    <thead><tr><th>Mã đơn</th><th>Khách hàng</th><th>Dịch vụ</th><th>Địa điểm</th><th>Bắt đầu thuê</th><th>Tổng tiền</th><th>Trạng thái</th><th><span class="sr-only">Thao tác</span></th></tr></thead>
                     <tbody>
-                        <?php if (!$ds) : ?><tr><td colspan="7" class="empty">Không có đơn thuê nào.</td></tr><?php endif; ?>
+                        <?php if (!$ds) : ?><tr><td colspan="8" class="empty">Không có đơn thuê nào.</td></tr><?php endif; ?>
                         <?php foreach ($ds as $d) : ?>
+                            <?php
+                            $ten_phong_don = '';
+                            $ghi_chu_don = (string) ($d['DDL_GhiChu'] ?? '');
+                            if (preg_match('/(?:^|\R)Phòng chụp:\s*(.+?)(?:\R|$)/u', $ghi_chu_don, $khop_phong)) {
+                                $ten_phong_don = trim((string) $khop_phong[1]);
+                            }
+                            ?>
                             <tr>
                                 <td><?= h(ma_don_hien_thi((int) $d['DDL_Ma'])) ?></td>
                                 <td><?= h($d['DDL_TenNguoiThue'] ?: $d['ND_Ten']) ?><?php if ($d['DDL_SDTNguoiThue']) : ?><br><span class="muted"><?= h($d['DDL_SDTNguoiThue']) ?></span><?php endif; ?><?php if (!empty($d['DDL_CCCD'])) : ?><br><span class="muted">CCCD: <?= h($d['DDL_CCCD']) ?></span><?php endif; ?></td>
                                 <td><?= h($d['ten_dau']) ?><?php if ((int) $d['so_dich_vu'] > 1) : ?> <span class="muted">+<?= (int) $d['so_dich_vu'] - 1 ?></span><?php endif; ?></td>
+                                <td><?= $ten_phong_don !== '' ? h($ten_phong_don) : '<span class="muted">Chưa chọn phòng</span>' ?></td>
                                 <td><?= h(dinh_dang_ngay_gio($d['bat_dau'])) ?></td>
                                 <td><?= h(dinh_dang_tien($d['DDL_TongTien'])) ?></td>
                                 <td>
@@ -233,6 +260,7 @@ nv_dau('Đơn thuê', 'don');
                                 <td class="row-actions">
                                     <!-- Đã chỉnh sửa đường dẫn trỏ đúng vị trí file order-detail.php -->
                                     <a href="<?= BASE_URL ?>user/order-detail.php?id=<?= (int) $d['DDL_Ma'] ?>">Chi tiết</a>
+                                    <?php if (!$la_tho_chup): ?>
                                     <?php if (($d['DDL_TrangThaiHoanTien'] ?? HOAN_TIEN_KHONG) === HOAN_TIEN_CHO) : ?>
                                         <a href="hoan-tien.php?ma=<?= (int) $d['DDL_Ma'] ?>">Xử lý hoàn tiền</a>
                                     <?php endif; ?>
@@ -268,6 +296,7 @@ nv_dau('Đơn thuê', 'don');
                                             <input type="hidden" name="ly_do" value="">
                                             <button type="submit">Hủy đơn</button>
                                         </form>
+                                    <?php endif; ?>
                                     <?php endif; ?>
                                 </td>
                             </tr>

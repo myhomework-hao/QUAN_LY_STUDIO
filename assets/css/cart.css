@@ -92,6 +92,19 @@
     gap: 15px;
 }
 
+.notice.notice-error {
+    background: #fff2f2;
+    border: 1px solid #ffb7b7;
+    color: #b42318;
+    font-weight: 600;
+}
+
+.notice.notice-success {
+    background: #eefaf1;
+    border: 1px solid #bfe3c8;
+    color: #137333;
+}
+
 /* Layout 2 cột cho giỏ hàng / thanh toán */
 .checkout-layout {
     display: grid;

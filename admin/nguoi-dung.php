@@ -10,14 +10,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         chuyen_huong($dich);
     }
     $ma = (int) ($_POST['ma'] ?? 0);
-    $khoa = ($_POST['hanh_dong'] ?? '') === 'khoa';
+    $hanh_dong = (string) ($_POST['hanh_dong'] ?? '');
+    $khach = lay_mot($conn, "SELECT ND_Ma, ND_Ten FROM nguoidung WHERE ND_Ma = ? AND LND_Ma = ?", [$ma, VAI_TRO_KHACH_HANG]);
+    if (!$khach) {
+        dat_thong_bao('Không tìm thấy khách hàng.', 'error');
+        chuyen_huong($dich);
+    }
+
+    if ($hanh_dong === 'xoa') {
+        $so_don = (int) gia_tri($conn, "SELECT COUNT(*) FROM dondatlich WHERE ND_Ma = ?", [$ma]);
+        $so_danh_gia = (int) gia_tri($conn, "SELECT COUNT(*) FROM danhgia WHERE ND_Ma = ?", [$ma]);
+        if ($so_don > 0 || $so_danh_gia > 0) {
+            dat_thong_bao('Không thể xóa khách hàng đã có đơn thuê hoặc đánh giá. Hãy dùng nút Khóa tài khoản để giữ lịch sử.', 'error');
+            chuyen_huong($dich);
+        }
+
+        $conn->beginTransaction();
+        try {
+            $conn->prepare("DELETE FROM nguoidung WHERE ND_Ma = ? AND LND_Ma = ?")
+                ->execute([$ma, VAI_TRO_KHACH_HANG]);
+            $conn->commit();
+            dat_thong_bao('Đã xóa tài khoản khách hàng ' . $khach['ND_Ten'] . '.');
+        } catch (Throwable $e) {
+            if ($conn->inTransaction()) {
+                $conn->rollBack();
+            }
+            dat_thong_bao('Không thể xóa tài khoản khách hàng. Tài khoản có thể còn dữ liệu liên quan.', 'error');
+        }
+        chuyen_huong($dich);
+    }
+
     if ($ma === $ma_admin) {
         dat_thong_bao('Bạn không thể khóa tài khoản của chính mình.', 'error');
         chuyen_huong($dich);
     }
-    $khach = lay_mot($conn, "SELECT ND_Ma, ND_Ten FROM nguoidung WHERE ND_Ma = ? AND LND_Ma = ?", [$ma, VAI_TRO_KHACH_HANG]);
-    if (!$khach) {
-        dat_thong_bao('Không tìm thấy khách hàng.', 'error');
+
+    $khoa = $hanh_dong === 'khoa';
+    if (!in_array($hanh_dong, ['khoa', 'mo'], true)) {
+        dat_thong_bao('Thao tác không hợp lệ.', 'error');
         chuyen_huong($dich);
     }
     $stmt = $conn->prepare("UPDATE nguoidung SET ND_TrangThai = ? WHERE ND_Ma = ? AND ND_TrangThai = ?");
@@ -51,7 +81,16 @@ if ($ma_xem > 0) {
     <section class="panel">
         <div class="panel-head">
             <h2><?= h($khach['ND_Ten']) ?></h2>
-            <a href="nguoi-dung.php" class="panel-link">← Danh sách</a>
+            <div class="row-actions">
+                <a href="nguoi-dung.php" class="panel-link">← Danh sách</a>
+                <form method="post" onsubmit="return confirm('Xóa tài khoản khách hàng này? Khách đã có đơn hoặc đánh giá sẽ không thể xóa.')">
+                    <?= csrf_input() ?>
+                    <input type="hidden" name="ma" value="<?= (int) $khach['ND_Ma'] ?>">
+                    <input type="hidden" name="ve" value="<?= h($_SERVER['QUERY_STRING'] ?? '') ?>">
+                    <input type="hidden" name="hanh_dong" value="xoa">
+                    <button type="submit" class="panel-link" style="color:#c00;">Xóa tài khoản</button>
+                </form>
+            </div>
         </div>
         <dl class="detail-grid">
             <dt>Email</dt><dd><?= h($khach['ND_Email']) ?></dd>
@@ -173,6 +212,13 @@ admin_dau('Người dùng', 'nguoi-dung');
                                         <input type="hidden" name="ve" value="<?= h($_SERVER['QUERY_STRING'] ?? '') ?>">
                                         <input type="hidden" name="hanh_dong" value="<?= $hoat_dong ? 'khoa' : 'mo' ?>">
                                         <button type="submit"><?= $hoat_dong ? 'Khóa' : 'Mở khóa' ?></button>
+                                    </form>
+                                    <form method="post" onsubmit="return confirm('Xóa tài khoản khách hàng này? Khách đã có đơn hoặc đánh giá sẽ không thể xóa.')">
+                                        <?= csrf_input() ?>
+                                        <input type="hidden" name="ma" value="<?= (int) $k['ND_Ma'] ?>">
+                                        <input type="hidden" name="ve" value="<?= h($_SERVER['QUERY_STRING'] ?? '') ?>">
+                                        <input type="hidden" name="hanh_dong" value="xoa">
+                                        <button type="submit" style="color:#c00;">Xóa</button>
                                     </form>
                                 </td>
                             </tr>

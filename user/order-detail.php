@@ -185,11 +185,19 @@ require_once '../includes/header.php';
     <?php if (!$don) : ?>
         <div class="dh-trong">
             <p>Không tìm thấy đơn thuê hoặc bạn không có quyền xem đơn này.</p>
-            <a href="my-orders.php" class="dh-nut">QUAY LẠI ĐƠN HÀNG CỦA TÔI</a>
+            <?php if ($vai_tro === 'nhanvien'): ?>
+                <a href="<?= BASE_URL ?>vendor/vendor-orders.php" class="dh-nut">QUAY LẠI ĐƠN THUÊ</a>
+            <?php else: ?>
+                <a href="my-orders.php" class="dh-nut">QUAY LẠI ĐƠN HÀNG CỦA TÔI</a>
+            <?php endif; ?>
         </div>
     <?php else : ?>
 
-        <a href="my-orders.php" class="dh-quay-lai">← Quay lại danh sách đơn</a>
+        <?php if ($vai_tro === 'nhanvien'): ?>
+            <a href="<?= BASE_URL ?>vendor/vendor-orders.php" class="dh-quay-lai">← Quay lại đơn thuê</a>
+        <?php else: ?>
+            <a href="my-orders.php" class="dh-quay-lai">← Quay lại danh sách đơn</a>
+        <?php endif; ?>
 
         <?php if ($thong_bao !== '') : ?>
             <p class="dh-thongbao <?= htmlspecialchars($loai_thong_bao) ?>" role="alert"><?= htmlspecialchars($thong_bao) ?></p>

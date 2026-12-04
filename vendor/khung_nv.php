@@ -16,6 +16,8 @@ if ($ma_nhan_vien === null) {
     die('Tài khoản nhân viên của bạn đang bị khóa.');
 }
 
+$la_tho_chup = la_tho_chup_hien_tai($conn);
+
 const SO_DONG_MOI_TRANG = 10;
 // Sửa đường dẫn thư mục ảnh trỏ đúng ra thư mục assets/uploads/ chung ở gốc
 define('THU_MUC_ANH', dirname(__DIR__) . '/assets/uploads/');
@@ -122,13 +124,19 @@ function ngay_viet_nam(): string
 
 function nv_dau(string $tieu_de, string $muc_chon): void
 {
-    $menu = [
-        'dich-vu' => ['Dịch vụ', 'my-services.php'],
-        'lich' => ['Lịch thuê', 'lich-thue.php'],
-        'khoa-lich' => ['Khóa lịch', 'khoa-lich.php'],
-        'don' => ['Đơn thuê', 'vendor-orders.php'],
+    global $la_tho_chup;
+    $menu = $la_tho_chup
+        ? [
+            'dich-vu' => ['Gói phụ trách', 'my-services.php'],
+            'don' => ['Đơn đảm nhận', 'vendor-orders.php'],
+        ]
+        : [
+            'dich-vu' => ['Dịch vụ', 'my-services.php'],
+            'lich' => ['Lịch thuê', 'lich-thue.php'],
+            'khoa-lich' => ['Khóa lịch', 'khoa-lich.php'],
+            'don' => ['Đơn thuê', 'vendor-orders.php'],
             'chat' => ['Chat', 'chat.php'],
-    ];
+        ];
     $thong_bao = $_SESSION['nv_thong_bao'] ?? null;
     unset($_SESSION['nv_thong_bao']);
     ?>

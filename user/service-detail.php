@@ -229,6 +229,10 @@ require_once '../includes/header.php';
                        data-don-vi="<?= h((string) $dv['don_vi']) ?>"
                        data-gia="<?= (int) $dv['gia'] ?>"
                        data-api="<?= BASE_URL ?>api/kiem_tra_kho.php">
+                <?php if ($dv['loai'] === 'phong_chup'): ?>
+                    <input type="hidden" name="phong_chup_id" value="<?= (int) $dv['id'] ?>">
+                    <input type="hidden" name="phong_chup_ten" value="<?= h($dv['ten']) ?>">
+                <?php endif; ?>
 
                 <!-- Phần chọn Size nếu sản phẩm là trang phục -->
                 <?php if (!empty($dv['kich_co'])): ?>

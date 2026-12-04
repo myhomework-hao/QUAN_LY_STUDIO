@@ -81,6 +81,26 @@ require_once '../includes/header.php';
                         <span><?= htmlspecialchars((string) ($item['ten'] ?? '')) ?> × <?= (int) ($item['qty'] ?? 1) ?></span>
                         <span><?= dinh_dang_tien((float) ($item['subtotal'] ?? 0)) ?></span>
                     </div>
+                    <?php if (!empty($item['phong_chup_ten'])) : ?>
+                        <div class="summary-row">
+                            <small>Phòng chụp: <?= htmlspecialchars((string) $item['phong_chup_ten']) ?></small>
+                        </div>
+                    <?php endif; ?>
+                    <?php if (!empty($item['kich_co'])) : ?>
+                        <div class="summary-row">
+                            <small>Size: <?= htmlspecialchars((string) $item['kich_co']) ?></small>
+                        </div>
+                    <?php endif; ?>
+                    <?php
+                    $ten_mau_thanh_toan = (string) ($item['trang_phuc_ten'] ?? '');
+                    $anh_mau_thanh_toan = (string) ($item['trang_phuc_anh'] ?? '');
+                    $mau_thanh_toan = str_replace('|', ' + ', $ten_mau_thanh_toan !== '' ? $ten_mau_thanh_toan : $anh_mau_thanh_toan);
+                    ?>
+                    <?php if ($mau_thanh_toan !== '') : ?>
+                        <div class="summary-row">
+                            <small>Mẫu: <?= htmlspecialchars($mau_thanh_toan) ?></small>
+                        </div>
+                    <?php endif; ?>
                 <?php endforeach; ?>
             </div>
             <div class="summary-row"><span>Tạm tính</span><span><?= dinh_dang_tien($tam_tinh) ?></span></div>
