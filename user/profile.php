@@ -163,8 +163,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (!password_verify($mat_khau_hien_tai, $user['ND_MatKhau'])) {
             $message = 'Mật khẩu hiện tại không đúng.';
             $message_type = 'error';
-        } elseif (strlen($mat_khau_moi) < 8) {
-            $message = 'Mật khẩu mới phải có ít nhất 8 ký tự.';
+        } elseif (strlen($mat_khau_moi) < 6) {
+            $message = 'Mật khẩu mới phải có ít nhất 6 ký tự.';
             $message_type = 'error';
         } elseif ($mat_khau_moi !== $xac_nhan_mat_khau) {
             $message = 'Xác nhận mật khẩu không khớp.';
