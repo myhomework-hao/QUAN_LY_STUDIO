@@ -33,6 +33,9 @@ $co_phong_kem = in_array($loai_dv, ['phong_chup', 'dich_vu', 'goi_chup'], true);
 $la_phong_chup = $loai_dv === 'phong_chup';
 
 $la_ao_dai_moi = ($id >= 57 && $id <= 64);
+if ($la_ao_dai_moi) {
+    $co_phong_kem = true;
+}
 $is_ao_dai = $la_ao_dai_moi || ($id >= 69 && $id <= 80)
     || str_contains($ten_lower, 'áo dài')
     || str_contains($ten_lower, 'ao dai')
@@ -419,6 +422,9 @@ require_once __DIR__ . '/../includes/header.php';
                 <?= csrf_input() ?>
                 <input type="hidden" name="service_id" value="<?= (int)$goi['DV_Ma'] ?>">
                 <input type="hidden" name="so_luong" value="1">
+                <?php if ($id >= 57 && $id <= 64): ?>
+                <input type="hidden" name="dich_vu_ao_dai" value="1">
+                <?php endif; ?>
                 <input type="hidden" id="selectedOutfitId" name="trang_phuc_id" value="">
                 <input type="hidden" id="selectedOutfitInput" name="trang_phuc" value="">
                 <input type="hidden" id="selectedOutfitTen" name="trang_phuc_ten" value="">
