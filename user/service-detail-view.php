@@ -145,6 +145,7 @@ try {
             SELECT dv.DV_Ma, dv.DV_Ten, dv.DV_HinhAnh
             FROM trangphuc tp
             INNER JOIN dichvu dv ON dv.DV_Ma = tp.DV_Ma
+            FROM dichvu dv
             WHERE dv.DV_Loai = 'trang_phuc'
               AND dv.DV_DangBan = 1
               AND tp.TP_TinhTrang = 'Tốt'
