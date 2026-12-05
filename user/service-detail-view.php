@@ -436,7 +436,7 @@ require_once __DIR__ . '/../includes/header.php';
 
                 <div class="chon-thoi-gian" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
                     <div>
-                        <label for="ngay-nhan" style="display: block; font-weight: 600; margin-bottom: 6px; font-size: 12px;">NGÀY CHỤP</label>
+                        <label for="ngay-nhan" style="display: block; font-weight: 600; margin-bottom: 6px; font-size: 12px;">NGÀY NHẬN</label>
                         <input type="date" id="ngay-nhan" name="ngay_nhan" min="<?= date('Y-m-d') ?>" value="<?= $ngay_nhan_mac_dinh ?>" required style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #dcdcdc;">
                     </div>
                     <div>
@@ -445,14 +445,19 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
 
-                <input type="hidden" id="ngay-tra" name="ngay_tra" value="<?= $ngay_tra_mac_dinh ?>">
-
-                <div class="chon-thoi-gian" style="display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 16px;">
+                <div class="chon-thoi-gian" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px;">
+                    <div>
+                        <label for="ngay-tra" style="display: block; font-weight: 600; margin-bottom: 6px; font-size: 12px;">NGÀY TRẢ</label>
+                        <input type="date" id="ngay-tra" name="ngay_tra" min="<?= $ngay_nhan_mac_dinh ?>" value="<?= $ngay_tra_mac_dinh ?>" required style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #dcdcdc;">
+                    </div>
                     <div>
                         <label for="gio-tra" style="display: block; font-weight: 600; margin-bottom: 6px; font-size: 12px;">GIỜ KẾT THÚC</label>
                         <input type="time" id="gio-tra" name="gio_tra" value="<?= $gio_tra_mac_dinh ?>" required style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #dcdcdc;">
                     </div>
                 </div>
+                <p style="margin: 0 0 14px; font-size: 12px; color: #777;">
+                    Giá hiển thị là 1 ngày. Thuê từ 2 ngày giảm 3%, 3 ngày giảm 6%, 4 ngày giảm 9%, từ 5 ngày giảm 10%.
+                </p>
                 <div class="detail-buttons" style="display: flex; gap: 12px;">
                     <button type="submit" class="main-button rental-button" style="flex: 2; padding: 14px; background: #111; color: #fff; border: none; border-radius: 6px; font-weight: 600; letter-spacing: 1px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;">
                         <i class="fa-solid fa-bag-shopping"></i> Đặt thuê ngay
@@ -802,9 +807,16 @@ document.addEventListener('DOMContentLoaded', function () {
     var ngayNhan = document.getElementById('ngay-nhan');
     var ngayTra = document.getElementById('ngay-tra');
     if (ngayNhan && ngayTra) {
-        ngayTra.value = ngayNhan.value;
-        ngayNhan.addEventListener('change', function () {
+        // Mọi gói đều thuê theo ngày: cho khách chọn ngày trả để thuê nhiều ngày.
+        ngayTra.min = ngayNhan.value;
+        if (ngayTra.value < ngayNhan.value) {
             ngayTra.value = ngayNhan.value;
+        }
+        ngayNhan.addEventListener('change', function () {
+            ngayTra.min = ngayNhan.value;
+            if (ngayTra.value < ngayNhan.value) {
+                ngayTra.value = ngayNhan.value;
+            }
         });
     }
 });

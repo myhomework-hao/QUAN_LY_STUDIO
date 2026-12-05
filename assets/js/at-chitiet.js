@@ -107,6 +107,12 @@ document.addEventListener('DOMContentLoaded', function () {
         })
             .then(function (res) { return res.json(); })
             .then(function (data) {
+                if (data && data.can_dang_nhap) {
+                    baoLoiDat(form, data.loi || 'Vui lòng đăng nhập để có thể tiếp tục thao tác.');
+                    if (nut) nut.disabled = nutBiKhoaTruoc;
+                    return;
+                }
+
                 if (data && data.ok) {
                     window.location.href = data.chuyen_huong || 'cart.php';
                     return;

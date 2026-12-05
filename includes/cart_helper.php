@@ -70,6 +70,12 @@ function lay_gio_hang($conn) {
         $product = $stmt->fetch(PDO::FETCH_ASSOC);
 
         if ($product) {
+            // Gói dịch vụ (váy cưới, Hanbok) thuê theo ngày dù dữ liệu cũ vẫn lưu "giờ".
+            // Chỉ đổi trong giỏ hàng, không sửa CSDL.
+            if (in_array((string) $product['loai'], ['dich_vu', 'goi_chup'], true)) {
+                $product['don_vi'] = 'ngày';
+            }
+
             $product['cart_key'] = $cart_key;
             $product['qty'] = $qty;
             $product['bat_dau'] = $bat_dau;
@@ -309,8 +315,10 @@ function tinh_tong_gio_hang($cart_items) {
     ];
 }
 
-// Giảm giá khi thuê dài hạn: máy ảnh 2%, phòng chụp 5% (từ 2 giờ), phụ kiện 2% (từ 2 đơn vị).
-// Trang phục không giảm theo quy tắc này.
+// Giảm giá thuê dài hạn.
+// - Gói dịch vụ và áo dài đặt từ trang DỊCH VỤ: thuê theo ngày, giảm 3% mỗi ngày,
+//   tối đa 10% (ngày 2 3%, ngày 3 6%, ngày 4 9%, từ ngày 5 trở lên 10%).
+// - Sản phẩm thuê lẻ (máy ảnh, phòng chụp, phụ kiện, trang phục): giữ mức giảm cũ.
 function giam_thue_dai_han(array $cart_items): float
 {
     $tong_giam = 0.0;
@@ -321,15 +329,24 @@ function giam_thue_dai_han(array $cart_items): float
             continue;
         }
 
-        $phan_tram = 0;
-        if ($loai === 'thiet_bi') {
-            $phan_tram = $so_don_vi < 2 ? 0 : min(10, $so_don_vi);
-        } elseif ($loai === 'phong_chup') {
-            $phan_tram = $so_don_vi < 2 ? 0 : min(10, 3 + $so_don_vi);
-        } elseif ($loai === 'phu_kien') {
-            $phan_tram = $so_don_vi < 2 ? 0 : min(10, $so_don_vi);
-        } elseif ($loai === 'trang_phuc') {
-            $phan_tram = $so_don_vi < 2 ? 0 : min(10, 3 + $so_don_vi);
+        // Áo dài đặt từ trang DỊCH VỤ có kèm phòng chụp (phong_chup_id > 0);
+        // áo dài thuê lẻ ở trang SẢN PHẨM thì phong_chup_id = 0.
+        $la_goi_dich_vu = in_array($loai, ['dich_vu', 'goi_chup'], true)
+            || ($loai === 'trang_phuc' && (int) ($item['phong_chup_id'] ?? 0) > 0);
+
+        if ($la_goi_dich_vu) {
+            $phan_tram = min(10, ($so_don_vi - 1) * 3);
+        } else {
+            $phan_tram = 0;
+            if ($loai === 'thiet_bi') {
+                $phan_tram = min(10, $so_don_vi);
+            } elseif ($loai === 'phong_chup') {
+                $phan_tram = min(10, 3 + $so_don_vi);
+            } elseif ($loai === 'phu_kien') {
+                $phan_tram = min(10, $so_don_vi);
+            } elseif ($loai === 'trang_phuc') {
+                $phan_tram = min(10, 3 + $so_don_vi);
+            }
         }
 
         if ($phan_tram > 0) {

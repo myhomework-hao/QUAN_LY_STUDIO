@@ -39,6 +39,11 @@ $du_lieu = [
     'size_so_luong' => ['S' => 0, 'M' => 0, 'L' => 0],
 ];
 
+// Gói dịch vụ (váy cưới, Hanbok) luôn thuê theo ngày, kể cả khi dữ liệu cũ còn 'giờ'.
+if (in_array($loai, ['dich_vu', 'goi_chup'], true)) {
+    $du_lieu['don_vi'] = 'ngày';
+}
+
 if ($loai === 'trang_phuc' && $ma_sua > 0) {
     $sizes = lay_nhieu($conn, 'SELECT DVK_Ten, DVK_SoLuong FROM dichvu_kichco WHERE DV_Ma = ?', [$ma_sua]);
     foreach ($sizes as $size) {
@@ -72,6 +77,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     ];
     foreach (['S', 'M', 'L'] as $size) {
         $du_lieu['size_so_luong'][$size] = trim((string) ($_POST['size_so_luong'][$size] ?? '0'));
+    }
+
+    // Gói dịch vụ luôn lưu đơn vị 'ngày', không phụ thuộc lựa chọn trên form.
+    if (in_array($loai, ['dich_vu', 'goi_chup'], true)) {
+        $du_lieu['don_vi'] = 'ngày';
     }
 
     if (!in_array($loai, ADMIN_LOAI_DICH_VU, true)) $loi['loai'] = 'Vui lòng chọn loại dịch vụ hợp lệ.';
@@ -168,4 +178,19 @@ admin_dau($dv_cu ? 'Sửa dịch vụ' : 'Thêm dịch vụ', 'dich-vu');
         <div class="form-actions"><button class="btn-solid" type="submit">Lưu dịch vụ</button><a class="btn-line" href="dich-vu.php">Hủy</a></div>
     </form>
 </section>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var loai = document.getElementById('loai');
+    var donVi = document.getElementById('don_vi');
+    if (!loai || !donVi) return;
+    // Chọn loại gói dịch vụ thì tự đổi đơn vị tính sang ngày.
+    function dongBoDonVi() {
+        if (['dich_vu', 'goi_chup'].indexOf(loai.value) !== -1) {
+            donVi.value = 'ngày';
+        }
+    }
+    loai.addEventListener('change', dongBoDonVi);
+    dongBoDonVi();
+});
+</script>
 <?php admin_cuoi(); ?>

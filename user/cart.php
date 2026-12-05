@@ -7,8 +7,6 @@ require_once '../includes/coupon_helper.php';
 require_once '../includes/donhang.php';
 require_once '../includes/security.php';
 
-yeu_cau_vai_tro('khachhang');
-
 const SO_LUONG_TOI_DA_MOI_DICH_VU = 20;
 
 // Nhận biết yêu cầu AJAX từ form "Đặt thuê" ở trang chi tiết dịch vụ.
@@ -17,6 +15,24 @@ function la_yeu_cau_ajax(): bool
     return strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest'
         || str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json');
 }
+
+// Khách chưa đăng nhập bấm "Đặt thuê": trả JSON để JS hiện câu yêu cầu đăng nhập.
+// Nếu để yeu_cau_vai_tro() chuyển hướng, fetch sẽ nhận trang đăng nhập dạng HTML
+// nên báo nhầm là mất kết nối.
+if (!da_dang_nhap() && la_yeu_cau_ajax()) {
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode([
+        'ok'            => false,
+        'thong_bao'     => 'Vui lòng đăng nhập để có thể tiếp tục thao tác.',
+        'loi'           => 'Vui lòng đăng nhập để có thể tiếp tục thao tác.',
+        'truong_loi'    => '',
+        'chuyen_huong'  => BASE_URL . 'user/login.php',
+        'can_dang_nhap' => true,
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+yeu_cau_vai_tro('khachhang');
 
 // Trả kết quả thêm giỏ hàng: AJAX nhận JSON để hiện lỗi tại chỗ, form thường chuyển trang như cũ.
 function tra_loi_them_gio(string $thong_bao, string $loai, string $chuyen_huong, string $truong_loi = ''): void
@@ -83,9 +99,15 @@ function goi_y_combo(array $cart_items): array
     $co_loai = [];
     foreach ($cart_items as $item) {
         $loai = (string) ($item['loai'] ?? '');
-        if ($loai !== '') {
-            $co_loai[$loai] = true;
+        if ($loai === '') {
+            continue;
         }
+        // Áo dài đặt từ trang DỊCH VỤ (có kèm phòng chụp) không gợi ý combo
+        // trang phục + studio; combo chỉ dành cho sản phẩm ở trang SẢN PHẨM.
+        if ($loai === 'trang_phuc' && (int) ($item['phong_chup_id'] ?? 0) > 0) {
+            continue;
+        }
+        $co_loai[$loai] = true;
     }
 
     $ds = [];
