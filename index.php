@@ -7,8 +7,8 @@ $tieu_de_trang = 'VIBE Studio';
 $trang_hien_tai = 'trang-chu';
 
 // Gọi asset chung cho trang chủ
-$css_rieng = ['assets/css/homepage.css?v=' . time()]; 
-$js_rieng = ['assets/js/homepage.js?v=' . time()]; 
+$css_rieng = ['assets/css/homepage.css?v=' . (is_file(__DIR__ . '/assets/css/homepage.css') ? filemtime(__DIR__ . '/assets/css/homepage.css') : 1)]; 
+$js_rieng = ['assets/js/homepage.js?v=' . (is_file(__DIR__ . '/assets/js/homepage.js') ? filemtime(__DIR__ . '/assets/js/homepage.js') : 1)]; 
 
 $ten_danh_muc_theo_loai = [
     'thiet_bi'   => 'Máy ảnh - thiết bị',

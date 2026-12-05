@@ -168,23 +168,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $trang_phuc_id  = chuan_hoa_ds_trang_phuc(trim((string) ($_POST['trang_phuc_id'] ?? '')), true);
         $trang_phuc_anh = chuan_hoa_ds_trang_phuc(trim((string) ($_POST['trang_phuc'] ?? '')));
         $trang_phuc_ten = chuan_hoa_ds_trang_phuc(trim((string) ($_POST['trang_phuc_ten'] ?? '')));
+        // Chỉ dịch vụ có kèm phòng mới gắn phòng: phòng chụp (chính nó),
+        // gói chụp ảnh cưới (dich_vu) và gói chụp Hanbok (goi_chup).
+        // Trang phục, máy ảnh, phụ kiện thuê lẻ KHÔNG chiếm phòng chụp.
+        $loai_dich_vu = (string) ($dv['DV_Loai'] ?? '');
+        $co_phong_kem = in_array($loai_dich_vu, ['phong_chup', 'dich_vu', 'goi_chup'], true);
         $phong_chup_id = (int) ($_POST['phong_chup_id'] ?? 0);
-        $phong_chup_ten = trim((string) ($_POST['phong_chup_ten'] ?? ''));
-        if ($phong_chup_id <= 0) {
-            $phong_chup_id = (($dv['DV_Loai'] ?? '') === 'phong_chup')
-                ? $ma
-                : (($ma >= 37 && $ma <= 56) ? 13 : 11);
+        $phong_chup_ten = '';
+        if (!$co_phong_kem) {
+            $phong_chup_id = 0;
+        } else {
+            if ($phong_chup_id <= 0) {
+                if ($loai_dich_vu === 'phong_chup') {
+                    $phong_chup_id = $ma;
+                } elseif ($loai_dich_vu === 'dich_vu') {
+                    $phong_chup_id = 13; // Gói cưới: phòng Couple
+                } else {
+                    $phong_chup_id = 11; // Gói Hanbok: phòng Concept Hàn Quốc
+                }
+            }
+            $stmt_phong = $conn->prepare(
+                "SELECT DV_Ten FROM dichvu
+                 WHERE DV_Ma = ? AND DV_Loai = 'phong_chup' AND DV_DangBan = 1"
+            );
+            $stmt_phong->execute([$phong_chup_id]);
+            $ten_phong_db = (string) ($stmt_phong->fetchColumn() ?: '');
+            if ($ten_phong_db === '') {
+                tra_loi_them_gio('Phòng chụp đã chọn không còn khả dụng. Vui lòng chọn phòng khác.', 'error', 'cart.php', 'phong_chup');
+            }
+            $phong_chup_ten = $ten_phong_db;
         }
-        $stmt_phong = $conn->prepare(
-            "SELECT DV_Ten FROM dichvu
-             WHERE DV_Ma = ? AND DV_Loai = 'phong_chup' AND DV_DangBan = 1"
-        );
-        $stmt_phong->execute([$phong_chup_id]);
-        $ten_phong_db = (string) ($stmt_phong->fetchColumn() ?: '');
-        if ($ten_phong_db === '') {
-            tra_loi_them_gio('Phòng chụp đã chọn không còn khả dụng. Vui lòng chọn phòng khác.', 'error', 'cart.php', 'phong_chup');
-        }
-        $phong_chup_ten = $ten_phong_db;
 
         // Dịch vụ trang phục phải chọn ít nhất một size trước khi lưu vào giỏ.
         $ma_dich_vu = (int) $ma;
@@ -247,7 +260,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['thong_bao_loai'] = 'error';
         } else {
             foreach ($_SESSION['cart'] as $mon_hang_gio) {
-                if (!is_array($mon_hang_gio)) {
+                // Món không kèm phòng (trang phục, máy ảnh...) thì không kiểm tra trùng phòng.
+                if (!is_array($mon_hang_gio) || $phong_chup_id <= 0) {
                     continue;
                 }
                 // Cùng một dịch vụ thêm lại thì gộp số lượng, không coi là trùng phòng.

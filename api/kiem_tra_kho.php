@@ -109,13 +109,17 @@ if ($ma_phong > 0) {
 // Kiểm tra trùng phòng với các món đang có trong giỏ (cả hai chiều:
 // phòng đặt riêng và dịch vụ có dùng phòng đó) để báo ngay trên trang chi tiết.
 $la_phong_chup = (($dv['DV_Loai'] ?? '') === 'phong_chup');
+$loai_dich_vu = (string) ($dv['DV_Loai'] ?? '');
+// Chỉ gói chụp (dich_vu/goi_chup) mới đi kèm phòng; trang phục, máy ảnh, phụ kiện thì không.
+$co_phong_kem = in_array($loai_dich_vu, ['dich_vu', 'goi_chup'], true);
 if ($la_phong_chup) {
     $phong_cua_dich_vu = $ma_dv;
-} elseif ($ma_phong > 0) {
-    $phong_cua_dich_vu = $ma_phong;
+} elseif ($co_phong_kem) {
+    $phong_cua_dich_vu = $ma_phong > 0
+        ? $ma_phong
+        : ($loai_dich_vu === 'dich_vu' ? 13 : 11);
 } else {
-    // Cùng quy ước với user/cart.php: gói cưới (37-56) dùng phòng Couple, còn lại dùng phòng Hàn Quốc.
-    $phong_cua_dich_vu = ($ma_dv >= 37 && $ma_dv <= 56) ? 13 : 11;
+    $phong_cua_dich_vu = 0;
 }
 
 if ($phong_cua_dich_vu > 0 && !empty($_SESSION['cart']) && is_array($_SESSION['cart'])) {

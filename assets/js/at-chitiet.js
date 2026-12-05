@@ -308,6 +308,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 oKichCo.addEventListener('change', function () { kiemTraVaGoiAjax(true); });
             }
 
+            const oPhongChon = document.getElementById('phong_chup_chon');
+            if (oPhongChon) {
+                oPhongChon.addEventListener('change', function () { kiemTraVaGoiAjax(true); });
+            }
+
             function kiemTraVaGoiAjax(baoHetHang) {
                 const ngayNhan = ngayNhanInput.value;
                 const gioNhan = gioNhanInput.value || '08:00';
@@ -359,7 +364,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (oKichCo && oKichCo.value) {
                     thamSo.set('kich_co', oKichCo.value);
                 }
-                const oPhong = oSoLuong.form?.querySelector('input[name="phong_chup_id"]');
+                const oPhong = oSoLuong.form?.querySelector('[name="phong_chup_id"]');
                 if (oPhong && oPhong.value) {
                     thamSo.set('phong_chup_id', oPhong.value);
                 }

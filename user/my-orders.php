@@ -24,9 +24,9 @@ $cac_don = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 $tieu_de_trang = 'Đơn hàng của tôi - VIBE Studio';
 
+// Font Awesome đã được header.php nạp sẵn; version theo mtime để sửa CSS là trình duyệt nạp bản mới.
 $css_rieng = [
-    'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css',
-    BASE_URL . 'assets/css/kb.css' // Trỏ chuẩn tuyệt đối từ gốc xuống
+    BASE_URL . 'assets/css/kb.css?v=' . (is_file(__DIR__ . '/../assets/css/kb.css') ? filemtime(__DIR__ . '/../assets/css/kb.css') : 1)
 ];
 require_once '../includes/header.php';
 ?>

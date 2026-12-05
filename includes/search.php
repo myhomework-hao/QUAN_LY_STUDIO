@@ -86,9 +86,9 @@ if ($la_json) {
 /* ---------- Chế độ trang kết quả ---------- */
 $tieu_de_trang = ($q !== '' ? 'Tìm "' . $q . '"' : 'Tìm kiếm') . ' - VIBE STUDIO';
 $trang_hien_tai = 'san-pham';
+// Font Awesome đã được header.php nạp sẵn nên không nạp lại; version theo mtime để sửa CSS là trình duyệt nạp bản mới.
 $css_rieng = [
-    'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css',
-    BASE_URL . 'assets/css/at.css',
+    BASE_URL . 'assets/css/at.css?v=' . (is_file(__DIR__ . '/../assets/css/at.css') ? filemtime(__DIR__ . '/../assets/css/at.css') : 1),
 ];
 $js_rieng = [];
  

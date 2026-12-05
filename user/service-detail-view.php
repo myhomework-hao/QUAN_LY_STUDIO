@@ -27,6 +27,11 @@ $ten_lower = mb_strtolower($goi['DV_Ten'] ?? '', 'UTF-8');
 $anh_lower = strtolower($goi['DV_HinhAnh'] ?? '');
 $loai_dv   = $goi['DV_Loai'] ?? '';
 
+// Chỉ phòng chụp và gói chụp (cưới/Hanbok) mới đi kèm phòng chụp.
+// Trang phục (áo dài, váy cưới, Hanbok lẻ) không chiếm phòng.
+$co_phong_kem = in_array($loai_dv, ['phong_chup', 'dich_vu', 'goi_chup'], true);
+$la_phong_chup = $loai_dv === 'phong_chup';
+
 $la_ao_dai_moi = ($id >= 57 && $id <= 64);
 $is_ao_dai = $la_ao_dai_moi || ($id >= 69 && $id <= 80)
     || str_contains($ten_lower, 'áo dài')
@@ -205,12 +210,12 @@ try {
 }
 
 // Chọn phòng mặc định theo concept; khách vẫn đổi sang phòng studio khác.
-if ($is_hanbok_group) {
-    $ma_phong_mac_dinh = 11;
-} elseif ($is_ao_dai) {
+if ($loai_dv === 'phong_chup') {
+    $ma_phong_mac_dinh = $id;
+} elseif ($loai_dv === 'goi_chup') {
     $ma_phong_mac_dinh = 11;
 } else {
-    $ma_phong_mac_dinh = 13;
+    $ma_phong_mac_dinh = 13; // Gói cưới dùng phòng Couple
 }
 $co_phong_mac_dinh = false;
 foreach ($ds_phong_chup as $phong) {
@@ -288,9 +293,8 @@ if ($ds_danh_gia) {
 $tieu_de_trang = $goi['DV_Ten'] . ' - VIBE Studio';
 $trang_hien_tai = 'dich-vu';
 $css_rieng = [
-    'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css',
-    BASE_URL . 'assets/css/at.css?v=' . time(),
-    BASE_URL . 'assets/css/dich-vu.css?v=' . time()
+    BASE_URL . 'assets/css/at.css?v=' . (is_file(__DIR__ . '/../assets/css/at.css') ? filemtime(__DIR__ . '/../assets/css/at.css') : 1),
+    BASE_URL . 'assets/css/dich-vu.css?v=' . (is_file(__DIR__ . '/../assets/css/dich-vu.css') ? filemtime(__DIR__ . '/../assets/css/dich-vu.css') : 1)
 ];
 $js_rieng = [
     BASE_URL . 'assets/js/at-chitiet.js?v=' . (is_file(__DIR__ . '/../assets/js/at-chitiet.js') ? filemtime(__DIR__ . '/../assets/js/at-chitiet.js') : time())
@@ -393,7 +397,7 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
             <?php endif; ?>
 
-            <?php if ($ds_phong_chup): ?>
+            <?php if ($co_phong_kem && !$la_phong_chup && $ds_phong_chup): ?>
             <div class="studio-room-box" style="margin-bottom: 20px;">
                 <label for="studio-room-select" style="display:block;font-weight:600;margin-bottom:8px;font-size:13px;color:#111;">Chọn phòng chụp</label>
                 <select id="studio-room-select" class="form-control"
@@ -420,7 +424,7 @@ require_once __DIR__ . '/../includes/header.php';
                 <input type="hidden" id="selectedSizeNuInput" name="kich_co_nu" value="">
                 <input type="hidden" id="selectedSizeNamInput" name="kich_co_nam" value="">
                 <input type="hidden" id="selectedSizeInput" name="kich_co" value="">
-                <input type="hidden" id="selectedRoomId" name="phong_chup_id" value="<?= (int) $ma_phong_mac_dinh ?>">
+                <input type="hidden" id="selectedRoomId" name="phong_chup_id" value="<?= $co_phong_kem ? (int) $ma_phong_mac_dinh : 0 ?>">
                 <input type="hidden" id="selectedRoomName" name="phong_chup_ten" value="">
 
                 <div class="chon-thoi-gian" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">

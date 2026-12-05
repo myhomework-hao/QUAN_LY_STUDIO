@@ -17,7 +17,7 @@ $trang_hien_tai = 'chat';
 require_once '../includes/header.php';
 ?>
 
-<link rel="stylesheet" href="<?= BASE_URL ?>assets/css/chat.css">
+<link rel="stylesheet" href="<?= BASE_URL ?>assets/css/chat.css?v=<?= is_file(__DIR__ . '/../assets/css/chat.css') ? filemtime(__DIR__ . '/../assets/css/chat.css') : 1 ?>">
 
 <main class="chat-page">
     <section class="chat-container">

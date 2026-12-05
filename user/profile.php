@@ -234,7 +234,7 @@ $ten_vai_tro = [
 ][vai_tro_hien_tai()] ?? '';
 
 $tieu_de_trang = 'Hồ sơ cá nhân - VIBE STUDIO';
-$css_rieng = [BASE_URL . 'assets/css/profile.css'];
+$css_rieng = [BASE_URL . 'assets/css/profile.css?v=' . (is_file(__DIR__ . '/../assets/css/profile.css') ? filemtime(__DIR__ . '/../assets/css/profile.css') : 1)];
 require_once '../includes/header.php';
 ?>
 <main class="ho-so-trang">

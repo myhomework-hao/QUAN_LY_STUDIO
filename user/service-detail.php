@@ -10,6 +10,8 @@ $ten_danh_muc_theo_loai = [
     'phong_chup' => 'Chỗ chụp ảnh',
     'trang_phuc' => 'Trang phục',
     'phu_kien'   => 'Phụ kiện - đạo cụ',
+    'dich_vu'    => 'Gói chụp ảnh cưới',
+    'goi_chup'   => 'Gói chụp Hanbok',
 ];
 
 $ma_dich_vu = (int) ($_GET['id'] ?? 0);
@@ -46,6 +48,9 @@ $ds_bao_cao_hu_hong = [];
 $ds_bo_phan_phong = [];
 $ds_bo_phan_dang_hu = [];
 $ds_bo_phan_kha_dung = [];
+$ds_phong_chup = [];
+$co_phong_kem = false;
+$ma_phong_mac_dinh = 0;
 $diem_trung_binh = 0;
 
 if ($dv) {
@@ -105,6 +110,34 @@ if ($dv) {
         $co_the_dat = false;
     }
 
+    // Gói chụp cần chọn phòng: có phòng mặc định theo concept nhưng khách được đổi.
+    $co_phong_kem = in_array($dv['loai'], ['dich_vu', 'goi_chup'], true);
+    if ($co_phong_kem) {
+        $stmt_phong = $conn->prepare(
+            "SELECT DV_Ma, DV_Ten FROM dichvu
+             WHERE DV_Loai = 'phong_chup' AND DV_DangBan = 1
+             ORDER BY DV_Ma"
+        );
+        $stmt_phong->execute();
+        $ds_phong_chup = $stmt_phong->fetchAll(PDO::FETCH_ASSOC);
+
+        // Mặc định: gói cưới dùng phòng Couple (13), gói Hanbok dùng phòng Hàn Quốc (11).
+        $ma_phong_mac_dinh = $dv['loai'] === 'dich_vu' ? 13 : 11;
+        $co_phong_mac_dinh = false;
+        foreach ($ds_phong_chup as $phong) {
+            if ((int) $phong['DV_Ma'] === $ma_phong_mac_dinh) {
+                $co_phong_mac_dinh = true;
+                break;
+            }
+        }
+        if (!$co_phong_mac_dinh && $ds_phong_chup) {
+            $ma_phong_mac_dinh = (int) $ds_phong_chup[0]['DV_Ma'];
+        }
+        if (!$ds_phong_chup) {
+            $co_the_dat = false;
+        }
+    }
+
     // Mốc mặc định luôn ở tương lai để trang vừa mở đã tính được tạm tính.
     $khoa_don_vi = chuan_hoa_don_vi((string) $dv['don_vi']);
     $moc_bat_dau_mac_dinh = strtotime(date('Y-m-d H:00:00')) + 3600;
@@ -132,8 +165,7 @@ if ($dv) {
 $tieu_de_trang = ($dv ? $dv['ten'] : 'Không tìm thấy') . ' - VIBE STUDIO';
 $trang_hien_tai = 'san-pham';
 $css_rieng = [
-    'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css',
-    BASE_URL . 'assets/css/at.css?v=' . (is_file(__DIR__ . '/../assets/css/at.css') ? filemtime(__DIR__ . '/../assets/css/at.css') : time())
+    BASE_URL . 'assets/css/at.css?v=' . (is_file(__DIR__ . '/../assets/css/at.css') ? filemtime(__DIR__ . '/../assets/css/at.css') : 1)
 ];
 $js_rieng = $dv ? [
     BASE_URL . 'assets/js/at-chitiet.js?v=' . (is_file(__DIR__ . '/../assets/js/at-chitiet.js') ? filemtime(__DIR__ . '/../assets/js/at-chitiet.js') : time())
@@ -232,6 +264,21 @@ require_once '../includes/header.php';
                 <?php if ($dv['loai'] === 'phong_chup'): ?>
                     <input type="hidden" name="phong_chup_id" value="<?= (int) $dv['id'] ?>">
                     <input type="hidden" name="phong_chup_ten" value="<?= h($dv['ten']) ?>">
+                <?php endif; ?>
+
+                <!-- Gói chụp: có phòng mặc định theo concept, khách vẫn đổi được phòng khác. -->
+                <?php if ($co_phong_kem && $ds_phong_chup): ?>
+                    <div class="field" style="margin-bottom: 16px;">
+                        <label for="phong_chup_chon" style="display: block; font-weight: 600; margin-bottom: 6px; font-size: 12px; color: #333;">CHỌN PHÒNG CHỤP</label>
+                        <select id="phong_chup_chon" name="phong_chup_id" class="form-control" required style="width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #dcdcdc; background: #fff;">
+                            <?php foreach ($ds_phong_chup as $phong): ?>
+                                <option value="<?= (int) $phong['DV_Ma'] ?>" <?= (int) $phong['DV_Ma'] === $ma_phong_mac_dinh ? 'selected' : '' ?>>
+                                    <?= h($phong['DV_Ten']) ?><?= (int) $phong['DV_Ma'] === $ma_phong_mac_dinh ? ' (mặc định)' : '' ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <p style="margin: 6px 0 0; font-size: 12px; color: #777;">Phòng chụp đi kèm gói; không cộng thêm tiền phòng.</p>
+                    </div>
                 <?php endif; ?>
 
                 <!-- Phần chọn Size nếu sản phẩm là trang phục -->

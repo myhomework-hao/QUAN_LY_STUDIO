@@ -2,13 +2,13 @@
 require_once __DIR__ . '/khung_nv.php';
 
 nv_dau('Lịch thuê Studio', 'lich');
+
+// Version theo mtime: sửa file là trình duyệt tự nạp bản mới, khỏi Ctrl+F5
+$tep_css = __DIR__ . '/../assets/css/';
 ?>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="<?= BASE_URL ?>assets/css/common.css">
-<link rel="stylesheet" href="<?= BASE_URL ?>assets/css/vibe-theme.css">
-<link rel="stylesheet" href="<?= BASE_URL ?>assets/css/lich-thue.css">
+<!-- Chỉ nạp CSS riêng của trang: font và màu đã khai báo trong lich-thue.css để khớp khu nhân viên.
+     Không nạp Google Fonts, common.css, vibe-theme.css nữa. -->
+<link rel="stylesheet" href="<?= BASE_URL ?>assets/css/lich-thue.css?v=<?= is_file($tep_css . 'lich-thue.css') ? filemtime($tep_css . 'lich-thue.css') : 1 ?>">
 
 
 <section class="khung-lich">
