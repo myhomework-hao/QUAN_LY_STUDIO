@@ -173,6 +173,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Trang phục, máy ảnh, phụ kiện thuê lẻ KHÔNG chiếm phòng chụp.
         $loai_dich_vu = (string) ($dv['DV_Loai'] ?? '');
         $co_phong_kem = in_array($loai_dich_vu, ['phong_chup', 'dich_vu', 'goi_chup'], true);
+        $la_dich_vu_ao_dai = (int) ($_POST['dich_vu_ao_dai'] ?? 0) === 1
+            && $ma >= 57 && $ma <= 64;
+        if ($la_dich_vu_ao_dai) {
+            $co_phong_kem = true;
+        }
         $phong_chup_id = (int) ($_POST['phong_chup_id'] ?? 0);
         $phong_chup_ten = '';
         if (!$co_phong_kem) {
@@ -181,6 +186,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($phong_chup_id <= 0) {
                 if ($loai_dich_vu === 'phong_chup') {
                     $phong_chup_id = $ma;
+                } elseif ($la_dich_vu_ao_dai) {
+                    $phong_chup_id = 13; // Áo dài 1–8 vẫn lưu phòng Couple mặc định.
                 } elseif ($loai_dich_vu === 'dich_vu') {
                     $phong_chup_id = 13; // Gói cưới: phòng Couple
                 } else {
