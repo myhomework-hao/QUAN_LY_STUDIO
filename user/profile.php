@@ -251,7 +251,7 @@ require_once '../includes/header.php';
             <div class="khoi-dau-ho-so">
                 <div class="khoi-avatar">
                     <div class="ho-so-avatar">
-                        <?php if (!empty($user['ND_Anh'])) : ?>
+                        <?php if (!empty($user['ND_Anh']) && is_file(__DIR__ . '/../assets/uploads/' . $user['ND_Anh'])) : ?>
                             <img src="<?= BASE_URL ?>assets/uploads/<?= htmlspecialchars($user['ND_Anh']) ?>" alt="Ảnh đại diện của <?= htmlspecialchars($user['ND_Ten']) ?>">
                         <?php else : ?>
                             <?= htmlspecialchars($chu_cai_dau) ?>

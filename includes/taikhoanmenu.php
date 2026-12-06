@@ -3,7 +3,11 @@ require_once __DIR__ . '/security.php';
 $vai_tro = function_exists('vai_tro_hien_tai') ? vai_tro_hien_tai() : 'guest';
 $ten_hien_thi = function_exists('ten_nguoi_dung_hien_tai') ? ten_nguoi_dung_hien_tai() : '';
 $da_dn = function_exists('da_dang_nhap') ? da_dang_nhap() : false;
-$avatar = $_SESSION['user_avatar'] ?? '';
+$avatar = (string) ($_SESSION['user_avatar'] ?? '');
+// Chỉ hiện ảnh khi file còn tồn tại: CSDL có thể trỏ tới ảnh chưa được copy sang máy này.
+if ($avatar !== '' && !is_file(__DIR__ . '/../assets/uploads/' . $avatar)) {
+    $avatar = '';
+}
 $chu_cai_dau = $ten_hien_thi !== '' ? mb_strtoupper(mb_substr($ten_hien_thi, 0, 1)) : '?';
 ?>
 <div class="tai-khoan">
