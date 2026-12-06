@@ -472,4 +472,41 @@ document.addEventListener('DOMContentLoaded', function () {
             guiFormDatThu(form);
         });
     });
+
+    // --------------------------------------------------
+    // PHẦN 3: CHỌN MÓN TRONG PHÒNG (mặc định chọn tất cả)
+    // --------------------------------------------------
+    // Món trong phòng nằm ngoài form nhưng gắn với form qua thuộc tính form="formDatThue",
+    // nên phải đọc qua form.elements thay vì form.querySelectorAll.
+    const formDatThue = document.getElementById('formDatThue');
+    const oChonTatCaBoPhan = document.getElementById('chon-tat-ca-bo-phan');
+
+    if (formDatThue && oChonTatCaBoPhan) {
+        const dsMonTrongPhong = Array.from(formDatThue.elements).filter(function (o) {
+            return o.name === 'bo_phan[]' && !o.disabled;
+        });
+
+        if (dsMonTrongPhong.length) {
+            // Đồng bộ ô "chọn tất cả" theo các món đang được chọn.
+            function capNhatChonTatCa() {
+                const soDaChon = dsMonTrongPhong.filter(function (o) { return o.checked; }).length;
+                oChonTatCaBoPhan.checked = soDaChon === dsMonTrongPhong.length;
+                oChonTatCaBoPhan.indeterminate = soDaChon > 0 && soDaChon < dsMonTrongPhong.length;
+            }
+
+            // Bấm "chọn tất cả" thì chọn/bỏ chọn toàn bộ món còn hoạt động.
+            oChonTatCaBoPhan.addEventListener('change', function () {
+                dsMonTrongPhong.forEach(function (o) {
+                    o.checked = oChonTatCaBoPhan.checked;
+                });
+                capNhatChonTatCa();
+            });
+
+            dsMonTrongPhong.forEach(function (o) {
+                o.addEventListener('change', capNhatChonTatCa);
+            });
+
+            capNhatChonTatCa();
+        }
+    }
 });

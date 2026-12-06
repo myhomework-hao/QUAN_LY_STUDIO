@@ -376,13 +376,13 @@ require_once '../includes/header.php';
                         <p role="status" style="color: #a66a00;">Phòng chưa có danh sách món. Vui lòng liên hệ studio để cập nhật thông tin.</p>
                     <?php else : ?>
                         <label style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-weight: 600;">
-                            <input type="checkbox" id="chon-tat-ca-bo-phan" <?= !$ds_bo_phan_kha_dung ? 'disabled' : '' ?>>
+                            <input type="checkbox" id="chon-tat-ca-bo-phan" <?= !$ds_bo_phan_kha_dung ? 'disabled' : 'checked' ?>>
                             <span>Chọn tất cả món còn hoạt động</span>
                         </label>
                         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px;">
                             <?php foreach ($ds_bo_phan_phong as $bo_phan) : $bi_hu = in_array($bo_phan, $ds_bo_phan_dang_hu, true); ?>
                                 <label style="display: flex; align-items: flex-start; gap: 8px; padding: 12px; border: 1px solid <?= $bi_hu ? '#d0d0d0' : '#e5e5e5' ?>; border-radius: 8px; background: <?= $bi_hu ? '#eeeeee' : '#fff' ?>; color: <?= $bi_hu ? '#999' : '#333' ?>; cursor: <?= $bi_hu ? 'not-allowed' : 'pointer' ?>;">
-                                    <input form="formDatThue" type="checkbox" name="bo_phan[]" value="<?= h($bo_phan) ?>" <?= $bi_hu ? 'disabled' : '' ?> style="margin-top: 2px;">
+                                    <input form="formDatThue" type="checkbox" name="bo_phan[]" value="<?= h($bo_phan) ?>" <?= $bi_hu ? 'disabled' : 'checked' ?> style="margin-top: 2px;">
                                     <span><?= h($bo_phan) ?><?= $bi_hu ? ' (đang hư hỏng)' : '' ?></span>
                                 </label>
                             <?php endforeach; ?>

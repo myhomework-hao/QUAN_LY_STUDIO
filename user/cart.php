@@ -330,6 +330,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 tra_loi_them_gio($e->getMessage(), 'error', 'cart.php', 'phong_chup');
             }
 
+            // Món trong phòng (chỉ phòng chụp): lưu lựa chọn vào giỏ để trang
+            // xác nhận thanh toán kiểm tra lại đúng danh sách món của phòng.
+            $bo_phan_chon = [];
+            if ($loai_dich_vu === 'phong_chup') {
+                $ds_bo_phan_gui = $_POST['bo_phan'] ?? [];
+                if (is_array($ds_bo_phan_gui)) {
+                    foreach ($ds_bo_phan_gui as $ten_mon) {
+                        if (!is_string($ten_mon)) continue;
+                        $ten_mon = trim($ten_mon);
+                        if ($ten_mon !== '') $bo_phan_chon[] = $ten_mon;
+                    }
+                    $bo_phan_chon = array_values(array_unique($bo_phan_chon));
+                }
+                if (!$bo_phan_chon) {
+                    tra_loi_them_gio(
+                        'Vui lòng chọn ít nhất một món trong phòng trước khi đặt thuê.',
+                        'error',
+                        (string) ($_SERVER['HTTP_REFERER'] ?? 'services.php')
+                    );
+                }
+            }
+
             // Tạo khóa riêng cho từng sản phẩm + size + trang phục + khung giờ.
             // Nhờ vậy đặt cùng dịch vụ ở hai khung giờ khác nhau sẽ không ghi đè nhau.
             $khoa_thoi_gian = substr(md5($tg['bat_dau'] . '|' . $tg['ket_thuc']), 0, 10);
@@ -352,6 +374,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'trang_phuc_ten' => $trang_phuc_ten,
                 'phong_chup_id'  => $phong_chup_id,
                 'phong_chup_ten' => $phong_chup_ten,
+                'bo_phan'        => $bo_phan_chon,
             ];
             $_SESSION['thong_bao_dat'] = 'Đã thêm dịch vụ vào giỏ hàng.';
             $_SESSION['thong_bao_loai'] = 'success';
