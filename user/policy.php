@@ -186,7 +186,7 @@ require_once __DIR__ . '/../includes/header.php';
         <h3>2. Thời gian tính cước thuê</h3>
         <ul>
             <li><strong>Thuê theo giờ (Chỗ chụp/Studio):</strong> Được tính đúng từ khung giờ quý khách đã đăng ký trên hệ thống. Việc đến trễ sẽ không được trừ lùi thời gian.</li>
-            <li><strong>Thuê theo ngày (Thiết bị/Trang phục):</strong> 1 ngày thuê được tính tròn 24 tiếng kể từ thời điểm bàn giao sản phẩm.</li>
+            <li><strong>Thuê theo ngày (Thiết bị/Trang phục/Gói dịch vụ):</strong> 1 ngày thuê được tính tròn 24 tiếng kể từ thời điểm bàn giao sản phẩm. Gói váy cưới, áo dài và Hanbok cũng thuê theo ngày; thuê từ 2 ngày giảm 3%, 3 ngày giảm 6%, 4 ngày giảm 9%, từ 5 ngày giảm 10%.</li>
         </ul>
 
         <div class="policy-box">

@@ -148,8 +148,8 @@ function admin_dau(string $tieu_de, string $muc_chon): void
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= h($tieu_de) ?> | VIBE Studio</title>
-    <!-- Trỏ ra thư mục assets chung ở root -->
-    <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/dashboard.css">
+    <!-- Trỏ ra thư mục assets chung ở root; version theo mtime để sửa CSS là trình duyệt nạp bản mới -->
+    <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/dashboard.css?v=<?= is_file(__DIR__ . '/../assets/css/dashboard.css') ? filemtime(__DIR__ . '/../assets/css/dashboard.css') : 1 ?>">
 </head>
 <body>
 

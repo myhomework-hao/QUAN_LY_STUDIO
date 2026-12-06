@@ -5,6 +5,139 @@
 
 document.addEventListener('DOMContentLoaded', function () {
     // --------------------------------------------------
+    // PHẦN 0: BÁO LỖI NGAY TẠI FORM ĐẶT THUÊ (không chuyển trang)
+    // --------------------------------------------------
+    function layHopThongBao(form) {
+        let hop = form.querySelector('.loi-dat-thue-tai-cho');
+        if (!hop) {
+            hop = document.createElement('p');
+            hop.className = 'rental-message loi-dat-thue-tai-cho';
+            hop.setAttribute('role', 'alert');
+            hop.hidden = true;
+            const hangNut = form.querySelector('.detail-buttons');
+            if (hangNut && hangNut.parentNode) {
+                hangNut.parentNode.insertBefore(hop, hangNut);
+            } else {
+                form.appendChild(hop);
+            }
+        }
+        return hop;
+    }
+
+    function baoLoiDat(form, noiDung) {
+        if (!form) return;
+        const hop = layHopThongBao(form);
+        hop.textContent = noiDung || '';
+        hop.hidden = !noiDung;
+        hop.style.color = noiDung ? '#c00' : '';
+    }
+
+    function toMauTruong(input, trangThai) {
+        if (!input) return;
+        input.style.borderColor = trangThai === 'loi' ? '#d9534f'
+            : trangThai === 'ok' ? '#2e7d32'
+            : '#dcdcdc';
+    }
+
+    // Kiểm tra các ô bắt buộc và thứ tự thời gian trước khi gửi form.
+    function kiemTraTruongFormDat(form) {
+        let hopLe = true;
+        let loiDau = '';
+        const oSoLuong = form.querySelector('#so-luong-gui');
+        const donVi = (oSoLuong?.dataset.donVi || '').trim().toLowerCase();
+        const laLuot = ['lượt', 'luot'].includes(donVi);
+
+        form.querySelectorAll('input[required], select[required], textarea[required]').forEach(function (o) {
+            if (o.type === 'hidden') return;
+            if (o.value.trim() === '') {
+                hopLe = false;
+                toMauTruong(o, 'loi');
+                if (!loiDau) {
+                    loiDau = o.id === 'kich_co_chon'
+                        ? 'Vui lòng chọn kích cỡ trước khi đặt thuê.'
+                        : 'Vui lòng nhập đầy đủ các ô bắt buộc.';
+                }
+            } else {
+                toMauTruong(o, 'ok');
+            }
+        });
+
+        const ngayNhan = form.querySelector('[name="ngay_nhan"]');
+        const gioNhan = form.querySelector('[name="gio_nhan"]');
+        const ngayTra = form.querySelector('[name="ngay_tra"]');
+        const gioTra = form.querySelector('[name="gio_tra"]');
+
+        if (!laLuot && ngayNhan && gioNhan && ngayTra && gioTra
+            && ngayNhan.value && gioNhan.value && ngayTra.value && gioTra.value) {
+            const batDau = new Date((ngayNhan.value + ' ' + gioNhan.value + ':00').replace(' ', 'T'));
+            const ketThuc = new Date((ngayTra.value + ' ' + gioTra.value + ':00').replace(' ', 'T'));
+            if (!Number.isNaN(batDau.getTime()) && !Number.isNaN(ketThuc.getTime()) && ketThuc <= batDau) {
+                hopLe = false;
+                toMauTruong(ngayTra, 'loi');
+                toMauTruong(gioTra, 'loi');
+                if (!loiDau) loiDau = 'Thời gian trả phải lớn hơn thời gian nhận.';
+            }
+        }
+
+        const soLuong = parseInt(oSoLuong ? oSoLuong.value : '1', 10) || 0;
+        if (soLuong <= 0) {
+            hopLe = false;
+            if (!loiDau) loiDau = 'Số lượng thuê phải lớn hơn 0.';
+        }
+
+        baoLoiDat(form, hopLe ? '' : loiDau);
+        return hopLe;
+    }
+
+    // Gửi form bằng AJAX để nhận lỗi (trùng phòng, hết kho, thiếu size...) và hiện tại chỗ.
+    function guiFormDatThu(form) {
+        const nut = form.querySelector('button[type="submit"]');
+        const nutBiKhoaTruoc = nut ? nut.disabled : false;
+        if (nut) nut.disabled = true;
+        baoLoiDat(form, '');
+
+        fetch(form.getAttribute('action') || 'cart.php', {
+            method: 'POST',
+            body: new FormData(form),
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'application/json'
+            },
+            credentials: 'same-origin'
+        })
+            .then(function (res) { return res.json(); })
+            .then(function (data) {
+                if (data && data.can_dang_nhap) {
+                    baoLoiDat(form, data.loi || 'Vui lòng đăng nhập để có thể tiếp tục thao tác.');
+                    if (nut) nut.disabled = nutBiKhoaTruoc;
+                    return;
+                }
+
+                if (data && data.ok) {
+                    window.location.href = data.chuyen_huong || 'cart.php';
+                    return;
+                }
+
+                baoLoiDat(form, (data && (data.loi || data.thong_bao))
+                    || 'Không thể thêm dịch vụ vào giỏ hàng. Vui lòng thử lại.');
+
+                if (data && data.truong_loi === 'kich_co') {
+                    toMauTruong(form.querySelector('#kich_co_chon'), 'loi');
+                } else if (data && (data.truong_loi === 'thoi_gian' || data.truong_loi === 'phong_chup')) {
+                    ['ngay-nhan', 'gio-nhan', 'ngay-tra', 'gio-tra'].forEach(function (id) {
+                        toMauTruong(document.getElementById(id), 'loi');
+                    });
+                }
+
+                if (nut) nut.disabled = nutBiKhoaTruoc;
+            })
+            .catch(function () {
+                baoLoiDat(form, 'Không kết nối được tới hệ thống. Vui lòng kiểm tra mạng và thử lại.');
+                if (nut) nut.disabled = nutBiKhoaTruoc;
+            });
+    }
+
+    // --------------------------------------------------
     // PHẦN 1: SỐ LƯỢNG & KIỂM TRA TỒN KHO THEO THỜI GIAN
     // --------------------------------------------------
     const oSoLuong = document.getElementById('so-luong-gui');
@@ -181,6 +314,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 oKichCo.addEventListener('change', function () { kiemTraVaGoiAjax(true); });
             }
 
+            const oPhongChon = document.getElementById('phong_chup_chon');
+            if (oPhongChon) {
+                oPhongChon.addEventListener('change', function () { kiemTraVaGoiAjax(true); });
+            }
+
             function kiemTraVaGoiAjax(baoHetHang) {
                 const ngayNhan = ngayNhanInput.value;
                 const gioNhan = gioNhanInput.value || '08:00';
@@ -232,7 +370,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (oKichCo && oKichCo.value) {
                     thamSo.set('kich_co', oKichCo.value);
                 }
-                const oPhong = oSoLuong.form?.querySelector('input[name="phong_chup_id"]');
+                const oPhong = oSoLuong.form?.querySelector('[name="phong_chup_id"]');
                 if (oPhong && oPhong.value) {
                     thamSo.set('phong_chup_id', oPhong.value);
                 }
@@ -248,6 +386,10 @@ document.addEventListener('DOMContentLoaded', function () {
                         if (data.loi) {
                             batNut(false);
                             capNhatNhan(data.loi, true);
+                            baoLoiDat(oSoLuong.form, data.loi);
+                            ['#ngay-nhan', '#gio-nhan', '#ngay-tra', '#gio-tra'].forEach(function (chon) {
+                                toMauTruong(oSoLuong.form.querySelector(chon), 'loi');
+                            });
                             return;
                         }
 
@@ -269,6 +411,7 @@ document.addEventListener('DOMContentLoaded', function () {
                             khungDaBao = '';
                             batNut(true);
                             capNhatNhan('Còn ' + toiDa + ' sản phẩm trong khung giờ này', false);
+                            baoLoiDat(oSoLuong.form, '');
 
                             if (soLuong > toiDa) soLuong = toiDa;
                             if (soLuong < 1) soLuong = 1;
@@ -286,10 +429,20 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // --------------------------------------------------
-    // PHẦN 2: KIỂM TRA FORM ĐẶT THUÊ TRƯỚC KHI VÀO GIỎ HÀNG
+    // PHẦN 2: KIỂM TRA FORM ĐẶT THUÊ RỒI GỬI (AJAX)
     // --------------------------------------------------
     const bookingForms = document.querySelectorAll('form[action="cart.php"]');
     bookingForms.forEach(function (form) {
+        // Tự kiểm tra để hiện viền đỏ ngay trong form thay vì bong bóng mặc định của trình duyệt.
+        form.noValidate = true;
+
+        // Tô đỏ/viền xanh ngay khi khách chọn ngày giờ hoặc size.
+        form.querySelectorAll('input[type="date"], input[type="time"], select').forEach(function (o) {
+            o.addEventListener('change', function () {
+                toMauTruong(o, o.value.trim() === '' ? 'loi' : 'ok');
+            });
+        });
+
         form.addEventListener('submit', function (e) {
             const serviceIdInput = form.querySelector('input[name="service_id"]');
             const soLuongInput = form.querySelector('input[name="so_luong"]');
@@ -299,14 +452,24 @@ document.addEventListener('DOMContentLoaded', function () {
 
             if (id <= 0) {
                 e.preventDefault();
-                alert('Không xác định được dịch vụ.');
+                baoLoiDat(form, 'Không xác định được dịch vụ.');
                 return;
             }
 
             if (qty <= 0) {
                 e.preventDefault();
-                alert('Số lượng thuê phải lớn hơn 0.');
+                baoLoiDat(form, 'Số lượng thuê phải lớn hơn 0.');
+                return;
             }
+
+            // Không gửi nếu còn ô bắt buộc trống hoặc thời gian trả không hợp lệ.
+            if (!kiemTraTruongFormDat(form)) {
+                e.preventDefault();
+                return;
+            }
+
+            e.preventDefault();
+            guiFormDatThu(form);
         });
     });
 });

@@ -48,11 +48,11 @@ $loai_chon = $_GET['loai'] ?? 'all';
 $tieu_de_trang = 'Sản phẩm cho thuê - VIBE STUDIO';
 $trang_hien_tai = 'san-pham';
 $css_rieng = [
-    BASE_URL . 'assets/css/at.css'
+    BASE_URL . 'assets/css/at.css?v=' . (is_file(__DIR__ . '/../assets/css/at.css') ? filemtime(__DIR__ . '/../assets/css/at.css') : 1)
 ];
 
 $js_rieng = [
-    BASE_URL . 'assets/js/at.js?v=' . time()
+    BASE_URL . 'assets/js/at.js?v=' . (is_file(__DIR__ . '/../assets/js/at.js') ? filemtime(__DIR__ . '/../assets/js/at.js') : 1)
 ];
 require_once '../includes/header.php';
 ?>

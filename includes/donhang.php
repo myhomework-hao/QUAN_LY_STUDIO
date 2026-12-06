@@ -34,6 +34,12 @@ function tinh_giam_combo(array $cart_items): array
         if ($loai === '') {
             continue;
         }
+        // Áo dài đặt từ trang DỊCH VỤ có kèm phòng chụp (phong_chup_id > 0)
+        // nên không tính vào combo trang phục + studio; chỉ sản phẩm ở trang
+        // SẢN PHẨM (không kèm phòng) mới được áp combo này.
+        if ($loai === 'trang_phuc' && (int) ($item['phong_chup_id'] ?? 0) > 0) {
+            continue;
+        }
         $tien_theo_loai[$loai] = ($tien_theo_loai[$loai] ?? 0) + (float) ($item['subtotal'] ?? 0);
     }
 

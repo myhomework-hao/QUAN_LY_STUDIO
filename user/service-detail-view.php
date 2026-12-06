@@ -27,7 +27,15 @@ $ten_lower = mb_strtolower($goi['DV_Ten'] ?? '', 'UTF-8');
 $anh_lower = strtolower($goi['DV_HinhAnh'] ?? '');
 $loai_dv   = $goi['DV_Loai'] ?? '';
 
+// Chỉ phòng chụp và gói chụp (cưới/Hanbok) mới đi kèm phòng chụp.
+// Trang phục (áo dài, váy cưới, Hanbok lẻ) không chiếm phòng.
+$co_phong_kem = in_array($loai_dv, ['phong_chup', 'dich_vu', 'goi_chup'], true);
+$la_phong_chup = $loai_dv === 'phong_chup';
+
 $la_ao_dai_moi = ($id >= 57 && $id <= 64);
+if ($la_ao_dai_moi) {
+    $co_phong_kem = true;
+}
 $is_ao_dai = $la_ao_dai_moi || ($id >= 69 && $id <= 80)
     || str_contains($ten_lower, 'áo dài')
     || str_contains($ten_lower, 'ao dai')
@@ -140,6 +148,7 @@ try {
             SELECT dv.DV_Ma, dv.DV_Ten, dv.DV_HinhAnh
             FROM trangphuc tp
             INNER JOIN dichvu dv ON dv.DV_Ma = tp.DV_Ma
+            FROM dichvu dv
             WHERE dv.DV_Loai = 'trang_phuc'
               AND dv.DV_DangBan = 1
               AND tp.TP_TinhTrang = 'Tốt'
@@ -205,12 +214,12 @@ try {
 }
 
 // Chọn phòng mặc định theo concept; khách vẫn đổi sang phòng studio khác.
-if ($is_hanbok_group) {
-    $ma_phong_mac_dinh = 11;
-} elseif ($is_ao_dai) {
+if ($loai_dv === 'phong_chup') {
+    $ma_phong_mac_dinh = $id;
+} elseif ($loai_dv === 'goi_chup') {
     $ma_phong_mac_dinh = 11;
 } else {
-    $ma_phong_mac_dinh = 13;
+    $ma_phong_mac_dinh = 13; // Gói cưới dùng phòng Couple
 }
 $co_phong_mac_dinh = false;
 foreach ($ds_phong_chup as $phong) {
@@ -288,11 +297,10 @@ if ($ds_danh_gia) {
 $tieu_de_trang = $goi['DV_Ten'] . ' - VIBE Studio';
 $trang_hien_tai = 'dich-vu';
 $css_rieng = [
-    'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css',
-    BASE_URL . 'assets/css/at.css?v=' . time(),
-    BASE_URL . 'assets/css/dich-vu.css?v=' . time()
+    BASE_URL . 'assets/css/at.css?v=' . (is_file(__DIR__ . '/../assets/css/at.css') ? filemtime(__DIR__ . '/../assets/css/at.css') : 1),
+    BASE_URL . 'assets/css/dich-vu.css?v=' . (is_file(__DIR__ . '/../assets/css/dich-vu.css') ? filemtime(__DIR__ . '/../assets/css/dich-vu.css') : 1)
 ];
-$js_rieng = $has_outfit_picker ? [] : [
+$js_rieng = [
     BASE_URL . 'assets/js/at-chitiet.js?v=' . (is_file(__DIR__ . '/../assets/js/at-chitiet.js') ? filemtime(__DIR__ . '/../assets/js/at-chitiet.js') : time())
 ];
 
@@ -393,7 +401,7 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
             <?php endif; ?>
 
-            <?php if ($ds_phong_chup): ?>
+            <?php if ($co_phong_kem && !$la_phong_chup && $ds_phong_chup): ?>
             <div class="studio-room-box" style="margin-bottom: 20px;">
                 <label for="studio-room-select" style="display:block;font-weight:600;margin-bottom:8px;font-size:13px;color:#111;">Chọn phòng chụp</label>
                 <select id="studio-room-select" class="form-control"
@@ -414,18 +422,21 @@ require_once __DIR__ . '/../includes/header.php';
                 <?= csrf_input() ?>
                 <input type="hidden" name="service_id" value="<?= (int)$goi['DV_Ma'] ?>">
                 <input type="hidden" name="so_luong" value="1">
+                <?php if ($id >= 57 && $id <= 64): ?>
+                <input type="hidden" name="dich_vu_ao_dai" value="1">
+                <?php endif; ?>
                 <input type="hidden" id="selectedOutfitId" name="trang_phuc_id" value="">
                 <input type="hidden" id="selectedOutfitInput" name="trang_phuc" value="">
                 <input type="hidden" id="selectedOutfitTen" name="trang_phuc_ten" value="">
                 <input type="hidden" id="selectedSizeNuInput" name="kich_co_nu" value="">
                 <input type="hidden" id="selectedSizeNamInput" name="kich_co_nam" value="">
                 <input type="hidden" id="selectedSizeInput" name="kich_co" value="">
-                <input type="hidden" id="selectedRoomId" name="phong_chup_id" value="<?= (int) $ma_phong_mac_dinh ?>">
+                <input type="hidden" id="selectedRoomId" name="phong_chup_id" value="<?= $co_phong_kem ? (int) $ma_phong_mac_dinh : 0 ?>">
                 <input type="hidden" id="selectedRoomName" name="phong_chup_ten" value="">
 
                 <div class="chon-thoi-gian" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;">
                     <div>
-                        <label for="ngay-nhan" style="display: block; font-weight: 600; margin-bottom: 6px; font-size: 12px;">NGÀY CHỤP</label>
+                        <label for="ngay-nhan" style="display: block; font-weight: 600; margin-bottom: 6px; font-size: 12px;">NGÀY NHẬN</label>
                         <input type="date" id="ngay-nhan" name="ngay_nhan" min="<?= date('Y-m-d') ?>" value="<?= $ngay_nhan_mac_dinh ?>" required style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #dcdcdc;">
                     </div>
                     <div>
@@ -434,14 +445,19 @@ require_once __DIR__ . '/../includes/header.php';
                     </div>
                 </div>
 
-                <input type="hidden" id="ngay-tra" name="ngay_tra" value="<?= $ngay_tra_mac_dinh ?>">
-
-                <div class="chon-thoi-gian" style="display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 16px;">
+                <div class="chon-thoi-gian" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px;">
+                    <div>
+                        <label for="ngay-tra" style="display: block; font-weight: 600; margin-bottom: 6px; font-size: 12px;">NGÀY TRẢ</label>
+                        <input type="date" id="ngay-tra" name="ngay_tra" min="<?= $ngay_nhan_mac_dinh ?>" value="<?= $ngay_tra_mac_dinh ?>" required style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #dcdcdc;">
+                    </div>
                     <div>
                         <label for="gio-tra" style="display: block; font-weight: 600; margin-bottom: 6px; font-size: 12px;">GIỜ KẾT THÚC</label>
                         <input type="time" id="gio-tra" name="gio_tra" value="<?= $gio_tra_mac_dinh ?>" required style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #dcdcdc;">
                     </div>
                 </div>
+                <p style="margin: 0 0 14px; font-size: 12px; color: #777;">
+                    Giá hiển thị là 1 ngày. Thuê từ 2 ngày giảm 3%, 3 ngày giảm 6%, 4 ngày giảm 9%, từ 5 ngày giảm 10%.
+                </p>
                 <div class="detail-buttons" style="display: flex; gap: 12px;">
                     <button type="submit" class="main-button rental-button" style="flex: 2; padding: 14px; background: #111; color: #fff; border: none; border-radius: 6px; font-weight: 600; letter-spacing: 1px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;">
                         <i class="fa-solid fa-bag-shopping"></i> Đặt thuê ngay
@@ -738,13 +754,49 @@ document.addEventListener('DOMContentLoaded', () => {
     bindSizeGroup('#aoDaiSizeNuGroup .size-nu-btn:not([disabled])', sizeNuInput, sizeNuLabel, 'Size');
     bindSizeGroup('#aoDaiSizeNamGroup .size-nam-btn:not([disabled])', sizeNamInput, sizeNamLabel, 'Size');
 
+    // Hiện lỗi thiếu size ngay dưới nút đặt thuê thay vì bật alert của trình duyệt.
+    function hienLoiSize(noiDung) {
+        let hop = bookingForm ? bookingForm.querySelector('.loi-dat-thue-tai-cho') : null;
+        if (!hop && bookingForm) {
+            hop = document.createElement('p');
+            hop.className = 'rental-message loi-dat-thue-tai-cho';
+            hop.setAttribute('role', 'alert');
+            const hangNut = bookingForm.querySelector('.detail-buttons');
+            if (hangNut && hangNut.parentNode) {
+                hangNut.parentNode.insertBefore(hop, hangNut);
+            } else {
+                bookingForm.appendChild(hop);
+            }
+        }
+        if (!hop) return;
+        hop.textContent = noiDung || '';
+        hop.hidden = !noiDung;
+        hop.style.color = noiDung ? '#c00' : '';
+    }
+
+    function xoaLoiSize() {
+        hienLoiSize('');
+        if (sizeNuLabel) sizeNuLabel.style.color = '';
+        if (sizeNamLabel) sizeNamLabel.style.color = '';
+    }
+
     if (bookingForm && <?= $has_size_selector ? 'true' : 'false' ?>) {
         bookingForm.addEventListener('submit', function (event) {
             syncCombinedSize();
             if (!sizeCombinedInput || sizeCombinedInput.value === '') {
                 event.preventDefault();
-                alert('Vui lòng chọn ít nhất một size trước khi đặt thuê.');
+                // Chặn luôn trình xử lý AJAX phía sau để không vừa báo lỗi vừa gửi form.
+                event.stopImmediatePropagation();
+                hienLoiSize('Vui lòng chọn ít nhất một size trước khi đặt thuê.');
+                if (sizeNuLabel) sizeNuLabel.style.color = '#c00';
+                if (sizeNamLabel) sizeNamLabel.style.color = '#c00';
+                return;
             }
+            xoaLoiSize();
+        });
+
+        document.querySelectorAll('#aoDaiSizeNuGroup .size-nu-btn, #aoDaiSizeNamGroup .size-nam-btn, .size-nu-btn, .size-nam-btn').forEach(function (nut) {
+            nut.addEventListener('click', xoaLoiSize);
         });
     }
 });
@@ -755,9 +807,16 @@ document.addEventListener('DOMContentLoaded', function () {
     var ngayNhan = document.getElementById('ngay-nhan');
     var ngayTra = document.getElementById('ngay-tra');
     if (ngayNhan && ngayTra) {
-        ngayTra.value = ngayNhan.value;
-        ngayNhan.addEventListener('change', function () {
+        // Mọi gói đều thuê theo ngày: cho khách chọn ngày trả để thuê nhiều ngày.
+        ngayTra.min = ngayNhan.value;
+        if (ngayTra.value < ngayNhan.value) {
             ngayTra.value = ngayNhan.value;
+        }
+        ngayNhan.addEventListener('change', function () {
+            ngayTra.min = ngayNhan.value;
+            if (ngayTra.value < ngayNhan.value) {
+                ngayTra.value = ngayNhan.value;
+            }
         });
     }
 });

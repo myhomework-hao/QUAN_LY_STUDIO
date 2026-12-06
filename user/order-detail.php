@@ -172,7 +172,7 @@ foreach ($cac_muc as $muc) {
 $tieu_de_trang = $don ? 'Chi tiết đơn ' . ma_don_hien_thi($ma_don) : 'Không tìm thấy đơn thuê';
 // Trỏ chuẩn vào thư mục assets/css chung
 $css_rieng = [
-       BASE_URL . 'assets/css/kb.css'];
+       BASE_URL . 'assets/css/kb.css?v=' . (is_file(__DIR__ . '/../assets/css/kb.css') ? filemtime(__DIR__ . '/../assets/css/kb.css') : 1)];
 require_once '../includes/header.php';
 ?>
 

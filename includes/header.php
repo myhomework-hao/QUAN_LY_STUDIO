@@ -30,7 +30,8 @@ if (isset($_SESSION['cart']) && is_array($_SESSION['cart'])) {
 
     <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,500&family=Manrope:wght@400;500;600;700&family=Montserrat:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;1,500&display=swap" rel="stylesheet">
 
-    <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/common.css?v=2">
+    <?php $tep_common = __DIR__ . '/../assets/css/common.css'; ?>
+    <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/common.css?v=<?= is_file($tep_common) ? filemtime($tep_common) : 1 ?>">
 
     <?php $tep_theme = __DIR__ . '/../assets/css/vibe-theme.css'; ?>
     <link rel="stylesheet" href="<?= BASE_URL ?>assets/css/vibe-theme.css?v=<?= is_file($tep_theme) ? filemtime($tep_theme) : 1 ?>">

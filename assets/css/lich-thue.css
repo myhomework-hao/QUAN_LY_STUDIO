@@ -1,8 +1,8 @@
 /* LICH THUE STUDIO */
-
-/* Trang nhân viên chỉ nạp dashboard.css, không nạp common.css/vibe-theme.css
-   nên các biến --ink, --muted... chưa được định nghĩa. Khai báo lại ở đây để
-   màu nút FullCalendar, viền, chữ không bị mất màu (trong suốt). */
+/* Trang Lịch thuê tự khai báo biến tại đây thay vì nạp common.css + vibe-theme.css,
+   để font và bảng màu khớp với các trang nhân viên khác (chỉ dùng dashboard.css).
+   Tiêu đề cố ý dùng Montserrat, không dùng Bodoni serif, cho đồng bộ khu nhân viên.
+   Khai báo ở :root vì modal .hop-chi-tiet nằm ngoài .khung-lich; file này chỉ trang Lịch thuê nạp. */
 :root {
     --ink: #111111;
     --muted: #777777;
@@ -10,7 +10,7 @@
     --soft: #f5f5f5;
     --cream: #f5f0e8;
     --brown: #49352b;
-    --font-tieu-de: "Bodoni Moda", "Playfair Display", serif;
+    --font-tieu-de: "Montserrat", sans-serif;
     --font-noi-dung: "Montserrat", sans-serif;
 }
 
@@ -64,6 +64,7 @@
     color: #ffffff;
     border: 1px solid var(--ink);
     border-radius: 0;
+    font-family: var(--font-noi-dung);
     font-size: 11px;
     font-weight: 600;
     letter-spacing: 1px;
@@ -83,6 +84,7 @@
     color: var(--ink);
     border: 1px solid var(--ink);
     border-radius: 0;
+    font-family: var(--font-noi-dung);
     font-size: 11px;
     font-weight: 600;
     letter-spacing: 1px;
@@ -93,6 +95,25 @@
 
 .nut-phu:hover {
     background: var(--soft);
+}
+
+/* Nút "Đóng" trong modal trước đây mượn .main-button của common.css;
+   nay chép lại đúng kiểu dáng đó vì trang không nạp common.css nữa. */
+.main-button {
+    display: inline-block;
+    padding: 17px 28px;
+    background: var(--ink);
+    color: #ffffff;
+    font-family: var(--font-noi-dung);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    border: none;
+    transition: background 0.3s ease;
+}
+
+.main-button:hover {
+    background: #333333;
 }
 
 .chu-thich-mau {
@@ -191,6 +212,17 @@
 
 .fc-now-indicator {
     border-color: #b3261e;
+}
+
+/* Đảm bảo font đồng nhất, dễ đọc cho toàn bộ thành phần văn bản trên lịch */
+.nhan-nho-trang,
+.chu-thich-mau,
+.fc-button,
+.fc-col-header-cell-cushion,
+.fc-event,
+.hop-chi-tiet-box .nhan,
+.hop-chi-tiet-box .gia-tri {
+    font-family: var(--font-noi-dung);
 }
 
 /* Modal */

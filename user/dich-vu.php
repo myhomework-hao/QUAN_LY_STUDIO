@@ -6,10 +6,10 @@ $tieu_de_trang = 'Dịch vụ & Gói chụp - VIBE Studio';
 $trang_hien_tai = 'dich-vu';
 
 // CSS riêng cho phần slider dịch vụ
+// Bỏ dòng Font Awesome vì includes/header.php đã nạp sẵn; version theo mtime để sửa file là trình duyệt nạp bản mới.
 $css_rieng = [
-    'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css',
-    BASE_URL . 'assets/css/at.css',
-    BASE_URL . 'assets/css/dich-vu.css?v=' . time()
+    BASE_URL . 'assets/css/at.css?v=' . (is_file(__DIR__ . '/../assets/css/at.css') ? filemtime(__DIR__ . '/../assets/css/at.css') : 1),
+    BASE_URL . 'assets/css/dich-vu.css?v=' . (is_file(__DIR__ . '/../assets/css/dich-vu.css') ? filemtime(__DIR__ . '/../assets/css/dich-vu.css') : 1)
 ];
 
 $danh_sach_muc = [
