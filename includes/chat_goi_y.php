@@ -5,8 +5,13 @@
  * Dùng chung cho api/chat_api.php (khách) và api/chat_nv_api.php (nhân viên).
  */
 
-const CHAT_TOKEN_SAN_PHAM = '/\n?\[\[sp:(\d+(?:,\d+){0,4})\]\]\s*$/u';
+// Dùng ai_bo_dau() để so khớp câu khách gõ có dấu lẫn không dấu.
+require_once __DIR__ . '/ai_du_lieu.php';
+
+// Token AI gợi ý sản phẩm: chấp nhận ID số (1,2) lẫn mã hiển thị (DV-001) do AI sinh ra.
+const CHAT_TOKEN_SAN_PHAM = '/\[\[sp:([^\]]*)\]\]/u';
 const CHAT_TOKEN_AUTO = '/\n?\[\[auto:cho-nv\]\]\s*$/u';
+const CHAT_TOKEN_NHAN_VIEN = '/\n?\[\[nhanvien\]\]\s*$/u';
 const CHAT_CHO_NV_GIAY = 300;
 
 const CHAT_TU_KHOA_LOAI = [
@@ -34,6 +39,38 @@ function chat_chuan_hoa_tin(string $tin): string
     $tin = preg_replace('/[^\p{L}\p{N}\s]/u', ' ', $tin);
     $tin = preg_replace('/\s+/u', ' ', $tin);
     return trim($tin);
+}
+
+/** Khách có chủ động yêu cầu gặp nhân viên không (có dấu hoặc không dấu). */
+function chat_la_yeu_cau_nhan_vien(string $tin): bool
+{
+    // Bỏ dấu cả câu khách và cụm mẫu để "gặp nhân viên" và "gap nhan vien" đều khớp.
+    $t = ai_bo_dau(chat_chuan_hoa_tin($tin));
+    if ($t === '') {
+        return false;
+    }
+    $cum = [
+        'nhan vien', 'nguoi that', 'tu van truc tiep', 'gap nguoi', 'ho tro truc tiep',
+        'gap nhan vien', 'can nguoi', 'goi dien', 'hotline', 'nhan vien ho tro',
+        'noi chuyen voi nguoi', 'nhan vien tu van',
+    ];
+    foreach ($cum as $c) {
+        if (str_contains($t, ai_bo_dau(chat_chuan_hoa_tin($c)))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/** AI có gắn token chuyển nhân viên ở cuối câu trả lời không. */
+function chat_co_token_nhan_vien(string $noiDung): bool
+{
+    return preg_match(CHAT_TOKEN_NHAN_VIEN, $noiDung) === 1;
+}
+
+function chat_xoa_token_nhan_vien(string $noiDung): string
+{
+    return preg_replace(CHAT_TOKEN_NHAN_VIEN, '', $noiDung) ?? $noiDung;
 }
 
 function chat_phan_tich_y_dinh(string $tin): ?array
@@ -249,8 +286,12 @@ function chat_trich_token_san_pham(string $noiDung): array
         return [];
     }
     $ids = [];
-    foreach (explode(',', $m[1]) as $raw) {
-        $id = (int) trim($raw);
+    // AI có thể ghi "DV-004" hoặc "4"; chỉ lấy phần số.
+    foreach (preg_split('/[,\s]+/', $m[1]) as $raw) {
+        if (!preg_match('/(\d+)/', $raw, $mm)) {
+            continue;
+        }
+        $id = (int) $mm[1];
         if ($id > 0) {
             $ids[] = $id;
         }
@@ -353,7 +394,7 @@ function chat_lay_san_pham_theo_id(PDO $conn, array $ids): array
 
 function chat_bo_sung_san_pham(PDO $conn, array $tin): array
 {
-    $noiDung = (string) ($tin['content'] ?? '');
+    $noiDung = chat_xoa_token_nhan_vien((string) ($tin['content'] ?? ''));
     $ids = chat_trich_token_san_pham($noiDung);
     if (!empty($ids)) {
         $tin['content'] = chat_xoa_token($noiDung);
@@ -366,6 +407,7 @@ function chat_bo_sung_san_pham(PDO $conn, array $tin): array
 
 function chat_an_token_hien_thi(PDO $conn, string $noiDung): string
 {
+    $noiDung = chat_xoa_token_nhan_vien($noiDung);
     $ids = chat_trich_token_san_pham($noiDung);
     $noiDung = chat_xoa_token($noiDung);
     $noiDung = chat_xoa_token_auto($noiDung);

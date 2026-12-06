@@ -35,7 +35,7 @@ require_once '../includes/header.php';
             <div class="chat-welcome">
                 <span class="chat-online-dot"></span>
                 <div>
-                    <strong>Trợ lý VIBE</strong>
+                    <strong>Trợ lý AI</strong>
                     <p>Luôn sẵn sàng hỗ trợ bạn</p>
                 </div>
             </div>
@@ -47,6 +47,12 @@ require_once '../includes/header.php';
                     data-message="Tôi muốn hỏi giá thuê sản phẩm.">
                     <i class="fa-solid fa-tag"></i>
                     Giá thuê sản phẩm
+                </button>
+
+                <button type="button" class="chat-suggestion"
+                    data-message="Tôi có ngân sách khoảng 500 nghìn, tư vấn giúp tôi.">
+                    <i class="fa-solid fa-wallet"></i>
+                    Tư vấn theo ngân sách
                 </button>
 
                 <button type="button" class="chat-suggestion"
@@ -78,14 +84,14 @@ require_once '../includes/header.php';
                         <h1>Trò chuyện với VIBE</h1>
                         <p>
                             <span class="chat-online-dot"></span>
-                            Trợ lý tự động
+                            <span id="chat-status">Trợ lý AI đang trực tuyến</span>
                         </p>
                     </div>
                 </div>
 
-                <span class="chat-mode-label">
+                <span class="chat-mode-label" id="chat-mode-label">
                     <i class="fa-solid fa-robot"></i>
-                    Hỗ trợ trực tuyến
+                    <span id="chat-mode-text">Trợ lý AI</span>
                 </span>
             </header>
 
@@ -103,13 +109,13 @@ require_once '../includes/header.php';
                         <i class="fa-solid fa-robot"></i>
                     </div>
                     <div class="message-content">
-                        <span class="message-sender">Trợ lý VIBE</span>
+                        <span class="message-sender">Trợ lý AI</span>
                         <div class="message-bubble">
                             Xin chào! Chào mừng bạn đến với VIBE STUDIO.
                             Bạn muốn tìm hiểu về sản phẩm, giá thuê hay
                             cần nhân viên hỗ trợ?
                         </div>
-                        <time>Trợ lý tự động</time>
+                        <time>Vừa xong</time>
                     </div>
                 </div>
             </div>
@@ -118,8 +124,11 @@ require_once '../includes/header.php';
                 <button type="button" data-message="Tôi muốn hỏi giá thuê.">
                     Hỏi giá thuê
                 </button>
-                <button type="button" data-message="Tôi cần nhân viên hỗ trợ.">
+                <button type="button" id="chat-request-staff">
                     Gặp nhân viên
+                </button>
+                <button type="button" id="chat-end">
+                    Kết thúc
                 </button>
             </div>
 
@@ -152,6 +161,6 @@ require_once '../includes/header.php';
         csrf: <?= json_encode(csrf_token()) ?>
     };
 </script>
-<script src="<?= BASE_URL ?>assets/js/chat.js" defer></script>
+<script src="<?= BASE_URL ?>assets/js/chat.js?v=<?= is_file(__DIR__ . '/../assets/js/chat.js') ? filemtime(__DIR__ . '/../assets/js/chat.js') : 1 ?>" defer></script>
 
 <?php require_once '../includes/footer.php'; ?>

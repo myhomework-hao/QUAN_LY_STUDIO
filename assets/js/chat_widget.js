@@ -14,8 +14,8 @@
     var footer = widget.querySelector('.vibe-chat-footer');
 
     var chuMacDinh = subtitle ? subtitle.textContent : '';
-    var st = { conv: null, lastId: 0, seen: {}, daMo: false, dangGui: false, ketThuc: false, dangNhap: true };
-    var timerMo = null, timerDong = null, nutKetThuc = null, nutMoi = null;
+    var st = { conv: null, lastId: 0, seen: {}, daMo: false, dangGui: false, ketThuc: false, dangNhap: true, trangThai: 'dang_mo' };
+    var timerMo = null, timerDong = null, nutKetThuc = null, nutMoi = null, nutNhanVien = null;
 
     function goi(body) {
         // Gắn CSRF token vào mọi yêu cầu gửi API.
@@ -124,12 +124,18 @@
         if (loai !== 'user') {
             var av = document.createElement('div');
             av.className = 'vibe-message-avatar';
-            av.innerHTML = loai === 'staff' ? '<i class="fa-solid fa-headset"></i>' : '<i class="fa-solid fa-camera"></i>';
+            av.innerHTML = loai === 'staff' ? '<i class="fa-solid fa-headset"></i>' : '<i class="fa-solid fa-robot"></i>';
             w.appendChild(av);
         }
 
         var c = document.createElement('div');
         c.className = 'vibe-message-content';
+        if (loai !== 'user') {
+            var ten = document.createElement('span');
+            ten.className = 'vibe-message-sender';
+            ten.textContent = loai === 'staff' ? 'Nhân viên hỗ trợ' : 'Trợ lý AI';
+            c.appendChild(ten);
+        }
         var b = document.createElement('div');
         b.className = 'vibe-message-bubble';
         b.textContent = noiDung;
@@ -159,21 +165,33 @@
 
     function capNhatTrangThai(d) {
         if (!d || !d.status) { return; }
+        st.trangThai = d.status;
         var chu = chuMacDinh;
         if (d.status === 'cho_nhan_vien') { chu = 'Đang chờ nhân viên phản hồi...'; }
         else if (d.status === 'dang_ho_tro') { chu = (d.staff_name ? 'Nhân viên ' + d.staff_name : 'Nhân viên') + ' đang hỗ trợ bạn'; }
         else if (d.status === 'da_dong') { chu = 'Cuộc trò chuyện đã kết thúc'; }
+        else { chu = 'Trợ lý AI trực tuyến'; }
         if (subtitle) { subtitle.textContent = chu; }
 
         st.ketThuc = d.status === 'da_dong';
         input.disabled = st.ketThuc;
         sendBtn.disabled = st.ketThuc;
-        input.placeholder = st.ketThuc ? 'Cuộc trò chuyện đã kết thúc' : 'Nhập tin nhắn của bạn...';
+        input.placeholder = st.ketThuc
+            ? 'Cuộc trò chuyện đã kết thúc'
+            : (d.status === 'dang_ho_tro' ? 'Nhắn cho nhân viên...' : 'Nhập tin nhắn của bạn...');
         hienNut();
     }
 
     function hienNut() {
         if (!footer) { return; }
+        if (!nutNhanVien) {
+            nutNhanVien = document.createElement('button');
+            nutNhanVien.type = 'button';
+            nutNhanVien.className = 'vibe-chat-link vibe-chat-staff';
+            nutNhanVien.textContent = 'Gặp nhân viên';
+            nutNhanVien.addEventListener('click', yeuCauNhanVien);
+            footer.appendChild(nutNhanVien);
+        }
         if (!nutKetThuc) {
             nutKetThuc = document.createElement('button');
             nutKetThuc.type = 'button';
@@ -190,6 +208,7 @@
             nutMoi.addEventListener('click', batDauMoi);
             form.parentNode.insertBefore(nutMoi, form);
         }
+        nutNhanVien.hidden = !st.conv || st.ketThuc || st.trangThai !== 'dang_mo';
         nutKetThuc.hidden = !st.conv || st.ketThuc;
         nutMoi.hidden = !st.ketThuc;
         form.hidden = st.ketThuc;
@@ -203,7 +222,7 @@
     }
 
     function batDauMoi() {
-        st.conv = null; st.lastId = 0; st.seen = {}; st.ketThuc = false;
+        st.conv = null; st.lastId = 0; st.seen = {}; st.ketThuc = false; st.trangThai = 'dang_mo';
         Array.prototype.slice.call(list.querySelectorAll('.vibe-message')).forEach(function (n, i) { if (i > 0) { n.remove(); } });
         if (suggestions) { suggestions.hidden = false; }
         if (subtitle) { subtitle.textContent = chuMacDinh; }
@@ -220,6 +239,34 @@
         a.className = 'vibe-chat-login';
         veTin('bot', 'Bạn cần đăng nhập để trò chuyện với VIBE STUDIO.', gio(''), a);
         cuonXuong();
+    }
+
+    // Đánh dấu bong bóng AI gần nhất khi trợ lý gặp lỗi (không lộ chi tiết kỹ thuật).
+    function danhDauLoiAi() {
+        var ds = list.querySelectorAll('.vibe-message.bot');
+        if (ds.length) { ds[ds.length - 1].classList.add('vibe-message--error'); }
+    }
+
+    // Khách chủ động xin gặp nhân viên qua nút, không cần gõ tin nhắn.
+    function yeuCauNhanVien() {
+        if (st.dangGui || st.ketThuc || !st.dangNhap) { return; }
+        if (!confirm('Chuyển cuộc trò chuyện cho nhân viên hỗ trợ?')) { return; }
+        st.dangGui = true;
+        sendBtn.disabled = true;
+        goi({ action: 'request_staff', conversation_id: st.conv, product_id: cfg.productId || null, after_id: st.lastId }).then(function (d) {
+            st.dangGui = false;
+            sendBtn.disabled = st.ketThuc;
+            if (d._status === 401) { st.dangNhap = false; nhacDangNhap(); return; }
+            if (!d.success) {
+                veTin('bot', d.message || 'Không chuyển được cho nhân viên. Bạn thử lại nhé.', gio(''));
+                cuonXuong();
+                return;
+            }
+            if (d.conversation_id) { st.conv = d.conversation_id; }
+            (Array.isArray(d.messages) ? d.messages : []).forEach(themTin);
+            capNhatTrangThai(d);
+            cuonXuong();
+        });
     }
 
     function moDau() {
@@ -250,7 +297,7 @@
     }
 
     function poll() {
-        if (!st.conv || st.dangGui) { return; }
+        if (!st.conv || st.dangGui || st.ketThuc) { return; }
         goi({ action: 'poll', conversation_id: st.conv, after_id: st.lastId }).then(function (d) {
             if (!d.success) { return; }
             var coMoi = false;
@@ -295,7 +342,7 @@
         st.dangGui = true;
         sendBtn.disabled = true;
         var tam = veTin('user', noiDung, gio(''));
-        var go = veTin('bot', '...', '');
+        var go = veTin('bot', st.trangThai === 'dang_ho_tro' ? 'Nhân viên đang soạn tin...' : 'Trợ lý AI đang soạn tin...', '');
         go.classList.add('is-typing');
         if (suggestions) { suggestions.hidden = true; }
         input.value = '';
@@ -320,8 +367,14 @@
                 return;
             }
             st.conv = d.conversation_id;
+            if (d.duplicate) {
+                // API coi là gửi trùng và không lưu thêm tin: bong bóng vừa vẽ đã bị gỡ, giữ nguyên lịch sử.
+                cuonXuong();
+                return;
+            }
             (Array.isArray(d.messages) ? d.messages : []).forEach(themTin);
             capNhatTrangThai(d);
+            if (d.ai_error) { danhDauLoiAi(); }
             cuonXuong();
         });
     }

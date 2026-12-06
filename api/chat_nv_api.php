@@ -53,10 +53,9 @@ function nv_so_nguyen($value): ?int
     return $so && $so > 0 ? $so : null;
 }
 
-function nv_lay_hoi_thoai(PDO $conn, int $maHoiThoai): array
+function nv_lay_hoi_thoai(PDO $conn, int $maHoiThoai, bool $khoaDong = false): array
 {
-    $stmt = $conn->prepare(
-        'SELECT h.CHT_Ma AS id, h.CHT_TieuDe AS title, h.CHT_CheDo AS mode, h.CHT_TrangThai AS status,
+    $sql = 'SELECT h.CHT_Ma AS id, h.CHT_TieuDe AS title, h.CHT_CheDo AS mode, h.CHT_TrangThai AS status,
                 h.NV_Ma AS staff_id, h.CHT_NgayTao AS created_at,
                 kh.ND_Ten AS customer_name, kh.ND_Email AS customer_email,
                 ns.ND_Ten AS staff_name
@@ -65,7 +64,9 @@ function nv_lay_hoi_thoai(PDO $conn, int $maHoiThoai): array
          LEFT JOIN nhanvien nv ON nv.NV_Ma = h.NV_Ma
          LEFT JOIN nguoidung ns ON ns.ND_Ma = nv.ND_Ma
          WHERE h.CHT_Ma = ?'
-    );
+        . ($khoaDong ? ' FOR UPDATE' : '');
+
+    $stmt = $conn->prepare($sql);
     $stmt->execute([$maHoiThoai]);
     $hoiThoai = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -121,18 +122,41 @@ function nv_lay_tin(PDO $conn, int $maHoiThoai, int $sauMa = 0): array
     return $rows;
 }
 
-function nv_tiep_nhan(PDO $conn, int $maHoiThoai, int $maNhanVien): void
+function nv_tiep_nhan(PDO $conn, array $hoiThoai, int $maNhanVien, bool $choPhepTiepQuan = false): array
 {
-    $stmt = $conn->prepare(
-        "UPDATE chat_hoi_thoai SET NV_Ma = ?, CHT_TrangThai = 'dang_ho_tro', CHT_CheDo = 'nhanvien'
-         WHERE CHT_Ma = ? AND CHT_TrangThai IN ('cho_nhan_vien', 'dang_ho_tro')
-           AND (CHT_TrangThai = 'cho_nhan_vien' OR NV_Ma IS NULL OR NV_Ma <> ?)"
-    );
-    $stmt->execute([$maNhanVien, $maHoiThoai, $maNhanVien]);
-
-    if ($stmt->rowCount() === 1) {
-        nv_luu_tin($conn, $maHoiThoai, 'bot', 'Nhân viên ' . nv_ten_nhan_vien($conn, $maNhanVien) . ' đã tham gia hỗ trợ bạn.');
+    if ($hoiThoai['status'] === 'da_dong') {
+        return ['ok' => false, 'http' => 409, 'message' => 'Cuộc hội thoại đã đóng.'];
     }
+
+    if ($hoiThoai['status'] === 'dang_mo') {
+        return ['ok' => false, 'http' => 409, 'message' => 'Khách đang chat với trợ lý AI, chưa yêu cầu gặp nhân viên.'];
+    }
+
+    // Không để hai nhân viên cùng nhận ngoài ý muốn: người khác đang giữ thì phải xác nhận tiếp quản.
+    if ($hoiThoai['status'] === 'dang_ho_tro'
+        && $hoiThoai['staff_id'] !== null
+        && (int) $hoiThoai['staff_id'] !== $maNhanVien
+        && !$choPhepTiepQuan) {
+        return [
+            'ok' => false,
+            'http' => 409,
+            'message' => 'Nhân viên ' . (string) $hoiThoai['staff_name'] . ' đang hỗ trợ cuộc trò chuyện này.',
+        ];
+    }
+
+    $stmt = $conn->prepare(
+        "UPDATE chat_hoi_thoai
+         SET NV_Ma = ?, CHT_TrangThai = 'dang_ho_tro', CHT_CheDo = 'nhanvien', CHT_NgayCapNhat = ?
+         WHERE CHT_Ma = ? AND CHT_TrangThai IN ('cho_nhan_vien', 'dang_ho_tro')"
+    );
+    $stmt->execute([$maNhanVien, date('Y-m-d H:i:s'), (int) $hoiThoai['id']]);
+
+    // rowCount = 0 khi chính nhân viên này đã là người hỗ trợ (không có gì thay đổi).
+    if ($stmt->rowCount() === 1) {
+        nv_luu_tin($conn, (int) $hoiThoai['id'], 'bot', 'Nhân viên ' . nv_ten_nhan_vien($conn, $maNhanVien) . ' đã tham gia hỗ trợ bạn.');
+    }
+
+    return ['ok' => true, 'da_doi' => $stmt->rowCount() === 1];
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -178,7 +202,7 @@ try {
             $dong['id'] = (int) $dong['id'];
             $dong['unread'] = (int) $dong['unread'];
             $dong['staff_id'] = $dong['staff_id'] !== null ? (int) $dong['staff_id'] : null;
-            $dong['last_message'] = chat_xoa_token(mb_substr((string) $dong['last_message'], 0, 80));
+            $dong['last_message'] = chat_xoa_token_nhan_vien(mb_substr((string) $dong['last_message'], 0, 80));
         }
 
         $dem = ['cho' => 0, 'dang' => 0];
@@ -209,14 +233,14 @@ try {
 
     if ($action === 'nhan') {
         $conn->beginTransaction();
-        $hoiThoai = nv_lay_hoi_thoai($conn, $maHoiThoai);
+        $hoiThoai = nv_lay_hoi_thoai($conn, $maHoiThoai, true);
 
-        if (!in_array($hoiThoai['status'], ['cho_nhan_vien', 'dang_ho_tro'], true)) {
+        $kq = nv_tiep_nhan($conn, $hoiThoai, $maNhanVien, !empty($data['force']));
+        if (!$kq['ok']) {
             $conn->rollBack();
-            nv_json(['success' => false, 'message' => 'Cuộc hội thoại này không cần nhân viên tiếp nhận.'], 409);
+            nv_json(['success' => false, 'message' => $kq['message']], (int) $kq['http']);
         }
 
-        nv_tiep_nhan($conn, $maHoiThoai, $maNhanVien);
         $conn->commit();
 
         nv_json(['success' => true, 'conversation' => nv_lay_hoi_thoai($conn, $maHoiThoai)]);
@@ -234,7 +258,7 @@ try {
         }
 
         $conn->beginTransaction();
-        $hoiThoai = nv_lay_hoi_thoai($conn, $maHoiThoai);
+        $hoiThoai = nv_lay_hoi_thoai($conn, $maHoiThoai, true);
 
         if ($hoiThoai['status'] === 'da_dong') {
             $conn->rollBack();
@@ -243,15 +267,20 @@ try {
 
         if ($hoiThoai['status'] === 'dang_mo') {
             $conn->rollBack();
-            nv_json(['success' => false, 'message' => 'Khách đang chat với trợ lý tự động, chưa yêu cầu gặp nhân viên.'], 409);
+            nv_json(['success' => false, 'message' => 'Khách đang chat với trợ lý AI, chưa yêu cầu gặp nhân viên.'], 409);
         }
 
-        if ($hoiThoai['status'] === 'cho_nhan_vien') {
-            nv_tiep_nhan($conn, $maHoiThoai, $maNhanVien);
-            $hoiThoai = nv_lay_hoi_thoai($conn, $maHoiThoai);
+        // Khách đang chờ: nhận hỗ trợ luôn, nhưng phải khóa dòng để hai nhân viên không cùng nhận.
+        if ($hoiThoai['status'] === 'cho_nhan_vien' || $hoiThoai['staff_id'] === null) {
+            $kq = nv_tiep_nhan($conn, $hoiThoai, $maNhanVien, false);
+            if (!$kq['ok']) {
+                $conn->rollBack();
+                nv_json(['success' => false, 'message' => $kq['message']], (int) $kq['http']);
+            }
+            $hoiThoai = nv_lay_hoi_thoai($conn, $maHoiThoai, true);
         }
 
-        if ($hoiThoai['staff_id'] !== $maNhanVien) {
+        if ((int) $hoiThoai['staff_id'] !== $maNhanVien) {
             $conn->rollBack();
             nv_json(['success' => false, 'message' => 'Nhân viên ' . $hoiThoai['staff_name'] . ' đang hỗ trợ cuộc trò chuyện này.'], 409);
         }
@@ -264,15 +293,23 @@ try {
 
     if ($action === 'dong') {
         $conn->beginTransaction();
-        $hoiThoai = nv_lay_hoi_thoai($conn, $maHoiThoai);
+        $hoiThoai = nv_lay_hoi_thoai($conn, $maHoiThoai, true);
 
         if ($hoiThoai['status'] === 'da_dong') {
             $conn->rollBack();
             nv_json(['success' => true, 'conversation' => $hoiThoai]);
         }
 
+        // Không cho nhân viên khác đóng hội thoại đang do người khác phụ trách.
+        if ($hoiThoai['status'] === 'dang_ho_tro'
+            && $hoiThoai['staff_id'] !== null
+            && (int) $hoiThoai['staff_id'] !== $maNhanVien) {
+            $conn->rollBack();
+            nv_json(['success' => false, 'message' => 'Nhân viên ' . $hoiThoai['staff_name'] . ' đang hỗ trợ cuộc trò chuyện này.'], 409);
+        }
+
         $now = date('Y-m-d H:i:s');
-        $conn->prepare("UPDATE chat_hoi_thoai SET CHT_TrangThai = 'da_dong', CHT_NgayDong = ?, CHT_NgayCapNhat = ? WHERE CHT_Ma = ?")
+        $conn->prepare("UPDATE chat_hoi_thoai SET CHT_TrangThai = 'da_dong', CHT_NgayDong = ?, CHT_NgayCapNhat = ? WHERE CHT_Ma = ? AND CHT_TrangThai <> 'da_dong'")
             ->execute([$now, $now, $maHoiThoai]);
         nv_luu_tin($conn, $maHoiThoai, 'bot', 'Nhân viên đã kết thúc cuộc trò chuyện. Cảm ơn bạn đã liên hệ VIBE STUDIO!');
         $conn->commit();

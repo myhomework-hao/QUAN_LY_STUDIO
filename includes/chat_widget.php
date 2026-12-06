@@ -38,7 +38,7 @@ if (!$la_trang_chat && $duoc_hien_thi_chat):
                 </div>
                 <div>
                     <h3>VIBE STUDIO</h3>
-                    <p>Trợ lý hỗ trợ trực tuyến</p>
+                    <p>Trợ lý AI trực tuyến</p>
                 </div>
             </div>
             <div class="vibe-chat-header-actions">
@@ -58,10 +58,11 @@ if (!$la_trang_chat && $duoc_hien_thi_chat):
 
             <div class="vibe-chat-messages" id="vibe-chat-messages" aria-live="polite">
                 <div class="vibe-message bot">
-                    <div class="vibe-message-avatar"><i class="fa-solid fa-camera"></i></div>
+                    <div class="vibe-message-avatar"><i class="fa-solid fa-robot"></i></div>
                     <div class="vibe-message-content">
+                        <span class="vibe-message-sender">Trợ lý AI</span>
                         <div class="vibe-message-bubble">
-                            Xin chào! Mình là trợ lý VIBE Studio. Bạn muốn tìm hiểu dịch vụ hay cần hỗ trợ đặt lịch?
+                            Xin chào! Mình là trợ lý AI của VIBE Studio. Bạn muốn tìm hiểu dịch vụ, giá thuê hay cần hỗ trợ đặt lịch?
                         </div>
                         <span class="vibe-message-time">Vừa xong</span>
                     </div>

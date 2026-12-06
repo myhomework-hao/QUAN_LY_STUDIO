@@ -115,8 +115,11 @@
     
 }
 .vibe-message.staff .vibe-message-bubble { background: #eeeeee; border-color: #dddddd; }
+.vibe-message-sender { margin-bottom: 3px; font-size: 10px; font-weight: 600; color: var(--vc-muted); }
+.vibe-message.staff .vibe-message-sender { color: var(--vc-accent); }
 .vibe-message-time { margin-top: 4px; font-size: 10px; color: var(--vc-muted); }
-.vibe-message.is-typing .vibe-message-bubble { color: var(--vc-muted); letter-spacing: 3px; }
+.vibe-message.is-typing .vibe-message-bubble { color: var(--vc-muted); font-style: italic; }
+.vibe-message--error .vibe-message-bubble { border-color: #d9534f; background: #fff5f5; color: #a94442; }
 .vibe-chat-login { display: block; margin-top: 6px; font-weight: 700; text-decoration: underline; color: var(--vc-ink); }
 
 .vibe-chat-suggestions { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 14px; }
@@ -146,8 +149,9 @@
 }
 .vibe-chat-new[hidden] { display: none; }
 
-.vibe-chat-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; font-size: 10px; color: var(--vc-muted); background: #ffffff; border-top: 1px solid var(--vc-line); }
+.vibe-chat-footer { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 8px 14px; font-size: 10px; color: var(--vc-muted); background: #ffffff; border-top: 1px solid var(--vc-line); }
 .vibe-chat-link { padding: 0; font: inherit; font-size: 10px; color: var(--vc-muted); text-decoration: underline; background: none; border: 0; cursor: pointer; }
+.vibe-chat-link.vibe-chat-staff { color: var(--vc-ink); font-weight: 600; }
 .vibe-chat-link[hidden] { display: none; }
 
 /* Thẻ gợi ý sản phẩm trong widget (xếp dọc, không tràn ngang) */

@@ -1,134 +1,217 @@
 <?php
 /**
  * includes/ai_chat.php
- * Gọi Gemini (config/ai.local.php) để trả lời chat tự do.
- * Context sản phẩm lấy từ CSDL tại lúc gọi → thêm sản phẩm mới không cần sửa code.
+ * Cầu nối giữa chat_api.php và AIService:
+ *  - Dựng ngữ cảnh thật từ CSDL (danh mục, lịch trống, đơn hàng của đúng khách).
+ *  - Đọc lịch sử hội thoại để AI hiểu ngữ cảnh nhiều lượt.
+ *  - Giữ hàm ai_tra_loi(PDO, string) cũ cho nơi khác nếu có gọi.
  */
 
-function ai_lay_context_san_pham(PDO $conn): string
+require_once __DIR__ . '/ai_du_lieu.php';
+require_once __DIR__ . '/ai_system_prompt.php';
+require_once __DIR__ . '/chat_goi_y.php';
+require_once __DIR__ . '/../services/AIService.php';
+
+/** Một instance AIService cho mỗi request. */
+function ai_service(): AIService
 {
-    $stmt = $conn->query(
-        "SELECT dv.DV_Ma, dv.DV_Ten, dv.DV_Loai, dv.DV_GiaThue, dv.DV_DonViTinh,
-                dv.DV_SoLuong, dv.DV_HinhAnh
-         FROM dichvu dv
-         WHERE dv.DV_DangBan = 1
-         ORDER BY dv.DV_Ma ASC"
-    );
-    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-    $lines = [];
-    foreach ($rows as $r) {
-        $id = (int) $r['DV_Ma'];
-        $ten = (string) $r['DV_Ten'];
-        $loai = (string) $r['DV_Loai'];
-        $gia = (int) $r['DV_GiaThue'];
-        $donVi = (string) $r['DV_DonViTinh'];
-        $soLuong = (int) $r['DV_SoLuong'];
-        $line = "- ID {$id}: {$ten} ({$loai}, {$gia} VND/{$donVi})";
-
-        // Trang phục có size → bổ sung size
-        if ($loai === 'trang_phuc') {
-            $st = $conn->prepare(
-                "SELECT DVK_Ten, DVK_SoLuong FROM dichvu_kichco
-                 WHERE DV_Ma = ? AND DVK_DangHoatDong = 1 ORDER BY DVK_Ma ASC"
-            );
-            $st->execute([$id]);
-            $parts = [];
-            foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $s) {
-                $parts[] = (string) $s['DVK_Ten'] . '(' . (int) $s['DVK_SoLuong'] . ')';
-            }
-            if ($parts) {
-                $line .= ' - size: ' . implode(', ', $parts);
-            }
-        }
-        $lines[] = $line;
+    static $service = null;
+    if ($service === null) {
+        $service = new AIService();
     }
-
-    if (empty($lines)) {
-        return '(Hiện chưa có sản phẩm nào đang bán.)';
-    }
-    return implode("\n", $lines);
+    return $service;
 }
 
-function ai_tra_loi(PDO $conn, string $message): ?string
+/** Có ít nhất một provider đã cấu hình khóa hay chưa. */
+function ai_san_sang(): bool
 {
-    $configPath = __DIR__ . '/../config/ai.local.php';
-    if (!is_file($configPath)) {
-        return null;
-    }
-    $config = require $configPath;
-    if (!is_array($config)) {
-        return null;
-    }
-    $apiKey = (string) ($config['api_key'] ?? '');
-    $model = (string) ($config['model'] ?? '');
-    $url = (string) ($config['api_url'] ?? '');
-    if ($apiKey === '' || $model === '' || $url === '') {
-        return null;
-    }
+    return ai_service()->co_provider();
+}
 
-    $context = ai_lay_context_san_pham($conn);
+/** Giữ tương thích: trả danh mục dạng văn bản. */
+function ai_lay_context_san_pham(PDO $conn): string
+{
+    return ai_van_ban_danh_muc($conn);
+}
 
-    $system = "Bạn là trợ lý ảo của VIBE Studio (studio cho thuê thiết bị chụp ảnh, phòng chụp, trang phục, phụ kiện). "
-        . "Trả lời bằng tiếng Việt, thân thiện, ngắn gọn (tối đa 4-5 câu). "
-        . "Chỉ tư vấn dựa trên danh sách sản phẩm bên dưới; không bịa thêm sản phẩm hay giá. "
-        . "Nếu khách muốn gặp người thật hoặc câu hỏi ngoài phạm vi, gợi ý nhắn \"Gặp nhân viên\". "
-        . "Khi gợi ý sản phẩm cụ thể, ở cuối câu trả lời thêm một dòng riêng theo đúng định dạng: [[sp:ID1,ID2]] "
-        . "(dùng ID SỐ từ danh sách, ví dụ [[sp:4,5]], tối đa 5, không có khoảng trắng và không có chữ DV trong ngoặc). Nếu không gợi ý sản phẩm thì không thêm dòng này. "
-        . "Danh sách sản phẩm hiện có:\n" . $context;
+/** Người gửi này có phải nhân viên không (để AI biết ai đang nói). */
+function ai_nhan_tin_nhan_vien(string $nguoiGui): string
+{
+    return $nguoiGui === 'nhanvien' ? '[Nhân viên VIBE] ' : '';
+}
 
-    $data = [
-        'model' => $model,
-        'input' => $system . "\n\nKhách hỏi: " . $message,
-        // Giới hạn đầu ra để phản hồi nhanh hơn
-        'generation_config' => [
-            'max_output_tokens' => 2000,
-            'temperature' => 0.6,
-        ],
-    ];
+/**
+ * Dựng văn bản ngữ cảnh động theo đúng câu khách vừa hỏi.
+ */
+function ai_tao_ngu_canh(PDO $conn, string $message, array $tuyChon = []): array
+{
+    $nganSach = ai_trich_ngan_sach($message);
+    $goiY = ai_tim_dich_vu($conn, $message, null, $nganSach, 6);
 
-    $ch = curl_init($url);
-    if ($ch === false) {
-        return null;
-    }
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_POST => true,
-        CURLOPT_HTTPHEADER => [
-            'Content-Type: application/json',
-            'x-goog-api-key: ' . $apiKey,
-        ],
-        CURLOPT_POSTFIELDS => json_encode($data, JSON_UNESCAPED_UNICODE),
-        CURLOPT_TIMEOUT => 20,
-    ]);
-    $response = curl_exec($ch);
-    $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $error = curl_error($ch);
-    curl_close($ch);
-
-    if ($response === false || $error !== '' || $status < 200 || $status >= 300) {
-        error_log('AI chat error: HTTP ' . $status . ' ' . $error);
-        return null;
-    }
-
-    $result = json_decode($response, true);
-    if (!is_array($result)) {
-        return null;
-    }
-
-    $text = '';
-    if (!empty($result['output_text']) && is_string($result['output_text'])) {
-        $text = $result['output_text'];
-    } else {
-        foreach ($result['steps'] ?? [] as $step) {
-            foreach ($step['content'] ?? [] as $content) {
-                if (($content['type'] ?? '') === 'text' && isset($content['text'])) {
-                    $text .= $content['text'];
-                }
+    // Khách nêu ngân sách nhưng chưa khớp tên: gợi ý thêm các món trong tầm giá.
+    if ($nganSach !== null && count($goiY) < 3) {
+        $them = ai_tim_dich_vu($conn, '', ai_nhan_dien_loai($message), $nganSach, 6);
+        $daCo = [];
+        foreach ($goiY as $dv) {
+            $daCo[$dv['id']] = true;
+        }
+        foreach ($them as $dv) {
+            if (!isset($daCo[$dv['id']])) {
+                $goiY[] = $dv;
+            }
+            if (count($goiY) >= 6) {
+                break;
             }
         }
     }
 
-    $text = trim($text);
-    return $text !== '' ? $text : null;
+    // Kiểm tra lịch nếu khách nêu ngày/giờ.
+    $traCuu = '';
+    $khoang = ai_trich_khoang_thoi_gian($message);
+    if ($khoang !== null) {
+        if ($goiY) {
+            $dong = [];
+            foreach (array_slice($goiY, 0, 3) as $dv) {
+                $kq = ai_kiem_tra_trong_lich($conn, $dv['id'], $khoang['bat_dau'], $khoang['ket_thuc']);
+                if (empty($kq['ok'])) {
+                    continue;
+                }
+                $trangThai = !empty($kq['bi_khoa'])
+                    ? 'bị khóa lịch'
+                    : (!empty($kq['kha_dung'])
+                        ? 'còn chỗ (còn ' . (int) $kq['con_lai'] . '/' . (int) $kq['tong_kho'] . ')'
+                        : 'hết chỗ');
+                $dong[] = '- ' . $dv['ma'] . ' ' . $dv['ten']
+                    . ' | ' . date('d/m/Y H:i', strtotime($khoang['bat_dau']))
+                    . ' → ' . date('d/m/Y H:i', strtotime($khoang['ket_thuc']))
+                    . ' | ' . $trangThai;
+            }
+            $traCuu = $dong ? implode("\n", $dong) : '(Không đủ dữ liệu để kết luận lịch trống.)';
+        } else {
+            $traCuu = '(Khách nêu thời gian nhưng chưa xác định dịch vụ. Hãy hỏi lại khách muốn thuê dịch vụ nào.)';
+        }
+    }
+
+    // Đơn hàng: chỉ khi khách hỏi và chỉ lấy đơn của chính khách.
+    $donHang = '';
+    if (preg_match('/(đơn|don hang|đơn hàng|mã đơn|ma don|order|giao dịch)/iu', $message)) {
+        $ndMa = (int) ($tuyChon['user_id'] ?? 0);
+        if ($ndMa > 0) {
+            $dsDon = ai_don_hang_gan_nhat($conn, $ndMa, 5);
+            $chiTiet = null;
+            if (preg_match('/(?:đơn|don|order|#)\s*#?\s*(\d{1,7})/iu', $message, $m)) {
+                $chiTiet = ai_chi_tiet_don($conn, $ndMa, (int) $m[1]);
+            }
+            $donHang = ai_van_ban_don_hang($dsDon, $chiTiet);
+        } else {
+            $donHang = '(Không xác định được tài khoản khách.)';
+        }
+    }
+
+    return [
+        'danh_muc' => ai_van_ban_danh_muc_gon($conn),
+        'goi_y' => ai_van_ban_dich_vu($goiY),
+        'tra_cuu' => $traCuu,
+        'don_hang' => $donHang,
+        'san_pham_goi_y' => $goiY,
+        'ngan_sach' => $nganSach,
+        'khoang_thoi_gian' => $khoang,
+    ];
+}
+
+/** Bỏ tin nhắn khách vừa lưu khỏi lịch sử để không gửi trùng hai lần. */
+function ai_bo_tin_hien_tai(array $lichSu, string $message): array
+{
+    $message = trim($message);
+    for ($i = count($lichSu) - 1; $i >= 0; $i--) {
+        if (($lichSu[$i]['role'] ?? '') === 'user' && trim((string) $lichSu[$i]['content']) === $message) {
+            array_splice($lichSu, $i, 1);
+            break;
+        }
+    }
+    return $lichSu;
+}
+
+/**
+ * Gọi AI và trả kết quả đầy đủ (để chat_api biết có lỗi hay không).
+ *
+ * @param array $tuyChon conversation_id, user_id
+ */
+function ai_tra_loi_chi_tiet(PDO $conn, string $message, array $tuyChon = []): array
+{
+    $service = ai_service();
+    if (!$service->co_provider()) {
+        return [
+            'ok' => false,
+            'text' => null,
+            'loai_loi' => 'chua_cau_hinh',
+            'thong_bao' => 'Trợ lý AI chưa được cấu hình.',
+            'ngu_canh' => null,
+        ];
+    }
+
+    $cauHinh = $service->cau_hinh();
+    $nguCanh = ai_tao_ngu_canh($conn, $message, $tuyChon);
+
+    $heThong = ai_system_prompt(
+        $nguCanh['danh_muc'],
+        $nguCanh['goi_y'],
+        $nguCanh['tra_cuu'],
+        $nguCanh['don_hang']
+    );
+
+    $lichSu = [];
+    $chtMa = (int) ($tuyChon['conversation_id'] ?? 0);
+    $ndMa = (int) ($tuyChon['user_id'] ?? 0);
+    if ($chtMa > 0 && $ndMa > 0) {
+        $lichSu = ai_lich_su_hoi_thoai(
+            $conn,
+            $chtMa,
+            $ndMa,
+            (int) ($cauHinh['history_limit'] ?? 10),
+            (int) ($cauHinh['history_message_chars'] ?? 1000)
+        );
+        $lichSu = ai_bo_tin_hien_tai($lichSu, $message);
+    }
+
+    $messages = [['role' => 'system', 'content' => $heThong]];
+    foreach ($lichSu as $tin) {
+        $noiDung = ai_nhan_tin_nhan_vien((string) ($tin['sender'] ?? '')) . $tin['content'];
+        $messages[] = ['role' => $tin['role'] === 'assistant' ? 'assistant' : 'user', 'content' => $noiDung];
+    }
+    $messages[] = ['role' => 'user', 'content' => mb_substr($message, 0, (int) ($cauHinh['message_max_chars'] ?? 2000), 'UTF-8')];
+
+    $kq = $service->tra_loi($messages, [
+        'temperature' => (float) ($cauHinh['temperature'] ?? 0.55),
+        'max_tokens' => (int) ($cauHinh['max_tokens'] ?? 700),
+    ]);
+
+    return [
+        'ok' => !empty($kq['ok']),
+        'text' => $kq['ok'] ? (string) $kq['text'] : null,
+        'provider' => $kq['provider'] ?? null,
+        'loai_loi' => $kq['loai_loi'] ?? null,
+        'thong_bao' => $kq['thong_bao'] ?? null,
+        'ngu_canh' => $nguCanh,
+    ];
+}
+
+/**
+ * Giữ chữ ký cũ ai_tra_loi(PDO $conn, string $message).
+ * Tham số thứ 3 tùy chọn để chat_api truyền thêm hội thoại/khách.
+ */
+function ai_tra_loi(PDO $conn, string $message, array $tuyChon = []): ?string
+{
+    $kq = ai_tra_loi_chi_tiet($conn, $message, $tuyChon);
+    return $kq['ok'] ? $kq['text'] : null;
+}
+
+/** Câu thông báo thân thiện khi AI lỗi (không lộ chi tiết kỹ thuật). */
+function ai_thong_diep_loi(array $kq = []): string
+{
+    if (($kq['loai_loi'] ?? '') === 'chua_cau_hinh') {
+        return 'Trợ lý AI hiện chưa được cấu hình. Bạn có thể nhắn "Gặp nhân viên" để được hỗ trợ trực tiếp nhé.';
+    }
+    return 'Trợ lý AI đang tạm thời gián đoạn nên chưa trả lời được ngay. '
+        . 'Mình đã ghi nhận tin nhắn của bạn. Bạn có thể thử lại sau ít phút hoặc nhắn "Gặp nhân viên" để được hỗ trợ trực tiếp.';
 }

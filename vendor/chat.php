@@ -124,6 +124,7 @@ nv_dau('Chat', 'chat');
 .nv-chat__msgs { flex: 1; min-height: 0; padding: 20px; overflow-y: auto; background: #f5f5f5; }
 .nv-msg { display: flex; flex-direction: column; max-width: 70%; margin-bottom: 14px; }
 .nv-msg .bong { padding: 10px 14px; font-size: 14px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; border-radius: 0; }
+.nv-msg .nhan { margin-bottom: 4px; font-size: 10px; font-weight: 600; letter-spacing: .4px; color: #888888; }
 .nv-msg .gio { margin-top: 4px; font-size: 10px; color: #888888; }
 .nv-msg.khach { align-items: flex-start; }
 .nv-msg.khach .bong { background: #fff; border: 1px solid #dddddd; }
@@ -249,6 +250,12 @@ nv_dau('Chat', 'chat');
         var gan = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 80;
         var w = document.createElement('div');
         w.className = 'nv-msg ' + m.sender;
+        if (m.sender === 'bot' || m.sender === 'nhanvien') {
+            var nhan = document.createElement('span');
+            nhan.className = 'nhan';
+            nhan.textContent = m.sender === 'bot' ? 'Trợ lý AI / Hệ thống' : 'Bạn (nhân viên)';
+            w.appendChild(nhan);
+        }
         var b = document.createElement('div');
         b.className = 'bong';
         b.textContent = m.content;
@@ -320,7 +327,7 @@ nv_dau('Chat', 'chat');
         if (!st.conv) { return; }
         var tiepQuan = $('nv-nhan').textContent === 'Tiếp quản';
         if (tiepQuan && !confirm('Nhân viên khác đang hỗ trợ cuộc này. Bạn có chắc muốn tiếp quản?')) { return; }
-        goi({ action: 'nhan', conversation_id: st.conv }).then(function (d) {
+        goi({ action: 'nhan', conversation_id: st.conv, force: tiepQuan }).then(function (d) {
             if (!d.success) { baoLoi(d.message); return; }
             baoLoi('');
             tai(false).then(taiDanhSach);

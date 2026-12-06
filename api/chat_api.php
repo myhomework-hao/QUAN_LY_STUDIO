@@ -178,11 +178,7 @@ function chat_make_reply(PDO $conn, string $message): ?array
     $text = mb_strtolower(trim($message), 'UTF-8');
 
     // Ưu tiên 1: yêu cầu gặp nhân viên (giữ hành vi cũ)
-    if (
-        str_contains($text, 'nhân viên') || str_contains($text, 'nhan vien') ||
-        str_contains($text, 'người thật') || str_contains($text, 'tu van truc tiep') ||
-        str_contains($text, 'tư vấn trực tiếp')
-    ) {
+    if (chat_la_yeu_cau_nhan_vien($message)) {
         return [
             'reply' => 'Mình đã chuyển yêu cầu của bạn cho nhân viên VIBE STUDIO. '
                 . 'Nhân viên sẽ phản hồi ngay tại khung chat này, bạn vui lòng chờ trong giây lát nhé.',
@@ -239,6 +235,38 @@ function chat_make_reply(PDO $conn, string $message): ?array
 
     // Không khớp rule nào → trả null để caller thử AI (gọi mạng ngoài transaction)
     return null;
+}
+
+/**
+ * Chuyển hội thoại sang chế độ chờ nhân viên.
+ * Chỉ chuyển khi hội thoại chưa đóng và chưa có nhân viên hỗ trợ.
+ * Trả về true nếu hội thoại đang ở trạng thái chờ/hỗ trợ sau khi gọi.
+ */
+function chat_chuyen_nhan_vien(PDO $conn, int $conversationId, int $userId, ?array &$tinMoi = null): bool
+{
+    $now = date('Y-m-d H:i:s');
+    $stmt = $conn->prepare(
+        "UPDATE chat_hoi_thoai
+         SET CHT_CheDo = 'nhanvien', CHT_TrangThai = 'cho_nhan_vien', CHT_NgayCapNhat = ?
+         WHERE CHT_Ma = ? AND ND_Ma = ? AND CHT_TrangThai = 'dang_mo'"
+    );
+    $stmt->execute([$now, $conversationId, $userId]);
+
+    if ($stmt->rowCount() === 1) {
+        $tinMoi = chat_save_message(
+            $conn,
+            $conversationId,
+            'bot',
+            'Mình đã chuyển yêu cầu của bạn cho nhân viên VIBE STUDIO. '
+            . 'Nhân viên sẽ phản hồi ngay tại khung chat này, bạn vui lòng chờ trong giây lát nhé.'
+        );
+    }
+
+    $stmt = $conn->prepare('SELECT CHT_TrangThai FROM chat_hoi_thoai WHERE CHT_Ma = ? AND ND_Ma = ?');
+    $stmt->execute([$conversationId, $userId]);
+    $trangThai = (string) $stmt->fetchColumn();
+
+    return in_array($trangThai, ['cho_nhan_vien', 'dang_ho_tro'], true);
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -310,6 +338,41 @@ try {
         chat_json(['success' => true, 'status' => 'da_dong']);
     }
 
+    if ($action === 'request_staff') {
+        $conversationId = chat_int($data['conversation_id'] ?? null);
+
+        if ($conversationId === null) {
+            $hoiThoai = chat_hoi_thoai_gan_nhat($conn, $userId);
+            if ($hoiThoai !== null && $hoiThoai['CHT_TrangThai'] !== 'da_dong') {
+                $conversationId = (int) $hoiThoai['CHT_Ma'];
+            } else {
+                $conversationId = chat_create_conversation($conn, $userId, chat_int($data['product_id'] ?? null));
+            }
+        }
+
+        $conversation = chat_get_owned_conversation($conn, $conversationId, $userId);
+
+        if ($conversation['CHT_TrangThai'] === 'da_dong') {
+            chat_json(['success' => false, 'message' => 'Cuộc hội thoại đã đóng. Vui lòng bắt đầu cuộc trò chuyện mới.'], 409);
+        }
+
+        $sauMa = max(0, (int) ($data['after_id'] ?? 0));
+
+        $conn->beginTransaction();
+        $daChuyen = chat_chuyen_nhan_vien($conn, $conversationId, $userId);
+        $conn->commit();
+
+        $messages = chat_get_messages($conn, $conversationId, $sauMa);
+
+        chat_json([
+            'success' => true,
+            'conversation_id' => $conversationId,
+            'messages' => $messages,
+            'handoff' => $daChuyen,
+            'ai_error' => false,
+        ] + chat_info($conn, $conversationId));
+    }
+
     if ($action !== 'send') {
         chat_json(['success' => false, 'message' => 'Hành động không hợp lệ.'], 400);
     }
@@ -346,6 +409,31 @@ try {
         chat_json(['success' => false, 'message' => 'Cuộc hội thoại đã đóng. Vui lòng bắt đầu cuộc trò chuyện mới.'], 409);
     }
 
+    // Chống gửi trùng: cùng nội dung trong 4 giây thì coi như một tin.
+    $stmt = $conn->prepare(
+        "SELECT CTN_NoiDung, CTN_ThoiDiem
+         FROM chat_tin_nhan
+         WHERE CHT_Ma = ? AND CTN_NguoiGui = 'khach'
+         ORDER BY CTN_Ma DESC
+         LIMIT 1"
+    );
+    $stmt->execute([$conversationId]);
+    $tinTruoc = $stmt->fetch(PDO::FETCH_ASSOC);
+    if ($tinTruoc && trim((string) $tinTruoc['CTN_NoiDung']) === $message) {
+        $cach = time() - (int) strtotime((string) $tinTruoc['CTN_ThoiDiem']);
+        if ($cach >= 0 && $cach <= 4) {
+            $conn->rollBack();
+            chat_json([
+                'success' => true,
+                'conversation_id' => $conversationId,
+                'messages' => [],
+                'handoff' => false,
+                'duplicate' => true,
+                'ai_error' => false,
+            ] + chat_info($conn, $conversationId));
+        }
+    }
+
     $moi = [chat_save_message($conn, $conversationId, 'khach', $message, $userId)];
 
     $dangChoNhanVien = in_array($conversation['CHT_TrangThai'], ['cho_nhan_vien', 'dang_ho_tro'], true)
@@ -355,47 +443,110 @@ try {
     $conn->commit();
 
     $chuyenNhanVien = $dangChoNhanVien;
+    $aiError = false;
+    $biGioiHanAi = false;
 
     if (!$dangChoNhanVien) {
-        $traLoi = chat_make_reply($conn, $message);
+        if (chat_la_yeu_cau_nhan_vien($message)) {
+            // Khách chủ động xin gặp nhân viên: chuyển ngay, AI không trả lời.
+            $tinChuyen = null;
+            $conn->beginTransaction();
+            $chuyenNhanVien = chat_chuyen_nhan_vien($conn, $conversationId, $userId, $tinChuyen);
+            $conn->commit();
+            if ($tinChuyen !== null) {
+                $moi[] = $tinChuyen;
+            }
+        } else {
+            $cauHinhAi = ai_service()->cau_hinh();
+            $gioiHanAi = max(1, (int) ($cauHinhAi['rate_limit_per_minute'] ?? 12));
+            $biGioiHanAi = ai_dem_luot_bot($conn, $userId, 60) >= $gioiHanAi;
 
-        // Không khớp rule nào → thử AI (gọi mạng ngoài transaction)
-        if ($traLoi === null) {
-            $aiReply = ai_tra_loi($conn, $message);
-            $aiReply = $aiReply !== null ? $aiReply : 'Cảm ơn bạn đã liên hệ VIBE STUDIO. Mình chưa có đủ thông tin để trả lời chính xác. '
-                . 'Bạn có thể hỏi về giá thuê, cách đặt lịch hoặc nhắn “Gặp nhân viên” để được hỗ trợ trực tiếp.';
+            $kqAi = null;
+            $aiSanSang = ai_san_sang();
+            if ($aiSanSang && !$biGioiHanAi) {
+                // Gọi mạng NGOÀI transaction, chỉ truyền hội thoại của đúng khách.
+                $kqAi = ai_tra_loi_chi_tiet($conn, $message, [
+                    'conversation_id' => $conversationId,
+                    'user_id' => $userId,
+                ]);
+            }
 
-            // Nếu AI chưa tự thêm token sản phẩm, thử ghép từ tìm kiếm từ khóa (dự phòng).
-            if (strpos($aiReply, '[[sp:') === false) {
-                $goiY = chat_tim_san_pham($conn, $message);
-                if ($goiY !== null && !empty($goiY['san_pham'])) {
-                    $ids = [];
-                    foreach ($goiY['san_pham'] as $sp) {
-                        $ids[] = (int) $sp['id'];
+            $aiReply = '';
+            if ($kqAi !== null && !empty($kqAi['ok'])) {
+                $aiReply = trim((string) $kqAi['text']);
+                $chuyenNhanVien = chat_co_token_nhan_vien($aiReply);
+                $aiReply = trim(chat_xoa_token_nhan_vien($aiReply));
+
+                if ($aiReply === '') {
+                    if ($chuyenNhanVien) {
+                        // AI chỉ trả token chuyển nhân viên: dùng câu bàn giao thân thiện thay vì báo lỗi.
+                        $aiReply = 'Mình đã chuyển yêu cầu của bạn cho nhân viên VIBE STUDIO. '
+                            . 'Nhân viên sẽ phản hồi ngay tại khung chat này, bạn vui lòng chờ trong giây lát nhé.';
+                    } else {
+                        $aiReply = ai_thong_diep_loi();
+                        $aiError = true;
                     }
-                    $ids = array_values(array_unique($ids));
-                    if ($ids) {
-                        $aiReply .= "\n[[sp:" . implode(',', $ids) . ']]';
+                } elseif (strpos($aiReply, '[[sp:') === false) {
+                    // AI chưa gắn token sản phẩm: ghép từ kết quả tìm kiếm từ khóa (dự phòng).
+                    $goiY = chat_tim_san_pham($conn, $message);
+                    if ($goiY !== null && !empty($goiY['san_pham'])) {
+                        $ids = [];
+                        foreach ($goiY['san_pham'] as $sp) {
+                            $ids[] = (int) $sp['id'];
+                        }
+                        $ids = array_values(array_unique($ids));
+                        if ($ids) {
+                            $aiReply .= "\n[[sp:" . implode(',', $ids) . ']]';
+                        }
                     }
+                }
+            } else {
+                // AI lỗi/chưa cấu hình: dùng kịch bản cũ làm phương án dự phòng.
+                $traLoi = $biGioiHanAi ? null : chat_make_reply($conn, $message);
+
+                if ($traLoi !== null) {
+                    $aiReply = (string) $traLoi['reply'];
+                    $chuyenNhanVien = (bool) $traLoi['handoff'];
+                } else {
+                    $aiError = true;
+                    $aiReply = $biGioiHanAi
+                        ? 'Bạn gửi tin nhắn hơi nhanh nên trợ lý AI tạm nghỉ một chút. '
+                            . 'Bạn chờ khoảng một phút rồi nhắn lại, hoặc nhắn "Gặp nhân viên" để được hỗ trợ trực tiếp nhé.'
+                        : (!$aiSanSang
+                            ? ai_thong_diep_loi(['loai_loi' => 'chua_cau_hinh'])
+                            : ai_thong_diep_loi($kqAi ?? []));
                 }
             }
 
-            $traLoi = [
-                'reply' => $aiReply,
-                'handoff' => false,
-                'san_pham' => [],
-            ];
-        }
+            $conn->beginTransaction();
 
-        $conn->beginTransaction();
-        $moi[] = chat_save_message($conn, $conversationId, 'bot', $traLoi['reply']);
-        $chuyenNhanVien = $traLoi['handoff'];
+            // Nhân viên có thể vừa tiếp nhận trong lúc gọi AI: khóa dòng và kiểm tra lại
+            // để AI không chen vào cuộc trò chuyện đã có người hỗ trợ.
+            $stmt = $conn->prepare(
+                'SELECT CHT_TrangThai, CHT_CheDo FROM chat_hoi_thoai WHERE CHT_Ma = ? AND ND_Ma = ? FOR UPDATE'
+            );
+            $stmt->execute([$conversationId, $userId]);
+            $trangThaiMoi = $stmt->fetch(PDO::FETCH_ASSOC);
+            $daCoNhanVien = !$trangThaiMoi
+                || $trangThaiMoi['CHT_CheDo'] === 'nhanvien'
+                || in_array($trangThaiMoi['CHT_TrangThai'], ['cho_nhan_vien', 'dang_ho_tro', 'da_dong'], true);
 
-        if ($chuyenNhanVien) {
-            $conn->prepare("UPDATE chat_hoi_thoai SET CHT_CheDo = 'nhanvien', CHT_TrangThai = 'cho_nhan_vien' WHERE CHT_Ma = ? AND ND_Ma = ?")
-                ->execute([$conversationId, $userId]);
+            if ($daCoNhanVien) {
+                $conn->rollBack();
+            } else {
+                $moi[] = chat_save_message($conn, $conversationId, 'bot', $aiReply);
+
+                if ($chuyenNhanVien) {
+                    // Chỉ chuyển khi vẫn đang ở chế độ bot; không ghi đè nếu nhân viên vừa nhận.
+                    $conn->prepare(
+                        "UPDATE chat_hoi_thoai
+                         SET CHT_CheDo = 'nhanvien', CHT_TrangThai = 'cho_nhan_vien', CHT_NgayCapNhat = ?
+                         WHERE CHT_Ma = ? AND ND_Ma = ? AND CHT_TrangThai = 'dang_mo'"
+                    )->execute([date('Y-m-d H:i:s'), $conversationId, $userId]);
+                }
+                $conn->commit();
+            }
         }
-        $conn->commit();
     }
 
     $tinXinLoi = chat_kiem_tra_cho_nv($conn, $conversationId, $userId);
@@ -409,7 +560,9 @@ try {
         'success' => true,
         'conversation_id' => $conversationId,
         'messages' => $moi,
-        'handoff' => $chuyenNhanVien
+        'handoff' => $chuyenNhanVien,
+        'ai_error' => $aiError,
+        'ai_limited' => $biGioiHanAi,
     ] + chat_info($conn, $conversationId));
 } catch (Throwable $e) {
     if ($conn->inTransaction()) {
